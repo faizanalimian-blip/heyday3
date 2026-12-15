@@ -150,6 +150,13 @@ export async function getTemporaryLink(path) {
     return data.link;
 }
 
+// Dropbox downloads a file from a URL into the given path by itself (nothing passes through Wix).
+// Used by the funeral portal to keep a copy of each PDF proof. Returns Dropbox's async job id.
+export async function saveUrl(path, url) {
+    const data = await rpc('/2/files/save_url', { path, url });
+    return data && data.async_job_id;
+}
+
 // Safe file/folder name part: letters, numbers and hyphens only.
 export function safeName(value, maxLength) {
     const clean = String(value || '')

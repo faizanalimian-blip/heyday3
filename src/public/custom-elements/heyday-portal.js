@@ -2217,7 +2217,11 @@ button.title:hover { background:rgba(31,42,68,.06); }
                 'A package lets them add one more child. A book pays the rest of the book for the Package B child who tapped "Create My Book", otherwise it is kept as a spare.</p>' +
                 '<form id="abh" novalidate><div class="field"><label for="abe">Family\'s e-mail (the one they log in with)</label><input type="email" id="abe" autocomplete="off"></div>' +
                 '<div class="field"><label for="abi">Add</label><select id="abi"><option value="A">Package A (book included)</option><option value="B">Package B (book paid later)</option><option value="book">Book (rest of a Package B book)</option></select></div>' +
-                '<div class="row"><button type="submit" class="pill" id="abgo">Add</button></div><p class="form-error" id="aberr" role="alert"></p><p class="small" id="abok"></p></form></section></div></div>';
+                '<div class="row"><button type="submit" class="pill" id="abgo">Add</button></div><p class="form-error" id="aberr" role="alert"></p><p class="small" id="abok"></p></form></section>' +
+                '<section class="card"><p class="eyebrow">Funeral home portal</p><h2 style="font-size:30px;margin:8px 0">Funeral portal setup</h2>' +
+                '<p class="small" style="line-height:1.5">Creates the Funeral collections in the CMS (admin-only), the stage list and the funeral settings. Safe to run again.</p>' +
+                '<div class="row"><button class="pill" data-act="fsetup">Set up funeral portal</button><button class="pill light" data-act="fsync">Run checks now</button></div>' +
+                '<p class="form-error" id="ferr" role="alert"></p><div id="fstatus" class="small muted" style="margin-top:12px">Checking…</div></section></div></div>';
             this.decorate('admin');
             const err = this.$app.querySelector('#aerr');
             const abh = this.$app.querySelector('#abh');
@@ -2239,7 +2243,33 @@ button.title:hover { background:rgba(31,42,68,.06); }
                     '. Free now: Package A × ' + d.freeSlots.A + ', Package B × ' + d.freeSlots.B + ', spare books × ' + d.bookCredits + '.';
                 this.toast('Added');
             });
+            const ferr = this.$app.querySelector('#ferr');
+            const fstatus = this.$app.querySelector('#fstatus');
+            const showFuneral = (st, log) => {
+                fstatus.innerHTML = (log ? '<ul class="checks">' + log.map(l => '<li>' + dot(!/FAILED/.test(l)) + esc(l) + '</li>').join('') + '</ul>' : '') +
+                    '<ul class="checks">' + st.collections.map(c => '<li>' + dot(c.count !== null) + esc(c.id) + ': ' + (c.count === null ? 'missing' : c.count + ' items') + '</li>').join('') + '</ul>' +
+                    '<ul class="checks">' + st.settings.map(x => '<li>' + dot(x.ok) + '<div><b>' + esc(x.key) + '</b><br><code>' + esc(x.value || 'empty') + '</code></div></li>').join('') + '</ul>';
+            };
+            this.call('getFuneralSetup').then(fr => { if (fr.ok) showFuneral(fr.data); else fstatus.textContent = fr.message; });
             this.bind(this.$app, {
+                fsetup: async (e, el) => {
+                    ferr.textContent = '';
+                    el.disabled = true;
+                    fstatus.textContent = 'Setting up…';
+                    const res = await this.call('runFuneralSetup');
+                    el.disabled = false;
+                    if (!res.ok) { ferr.textContent = res.message; fstatus.textContent = ''; return; }
+                    showFuneral(res.data.status, res.data.log);
+                    this.toast('Funeral portal set up');
+                },
+                fsync: async (e, el) => {
+                    ferr.textContent = '';
+                    el.disabled = true;
+                    const res = await this.call('runFuneralSync');
+                    el.disabled = false;
+                    if (!res.ok) { ferr.textContent = res.message; return; }
+                    this.toast('Checked ' + res.data.orders + ' orders');
+                },
                 refresh: () => this.loadAdmin(),
                 authorize: () => window.open(s.dropbox.authorizeUrl, '_blank', 'noopener'),
                 connect: async (e, el) => {

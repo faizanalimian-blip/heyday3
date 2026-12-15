@@ -6,6 +6,8 @@ import * as dropbox from 'backend/heyday/dropbox';
 import { readSecret } from 'backend/heyday/secrets';
 import { getSettings, applyOrder, freeSlots } from 'backend/heyday/core';
 import { COLLECTIONS, SETTING_KEYS, SECRET_NAMES } from 'backend/heyday/config';
+import { funeralStatus, setupFuneral } from 'backend/funeral/setup';
+import { syncAll } from 'backend/funeral/core';
 
 const REQUIRED_SETTINGS = [
     SETTING_KEYS.WEEK1_START,
@@ -95,6 +97,11 @@ export const addByHand = webMethod(Permissions.SiteMember, async (...args) => ru
     if (!family) throw new Error('Nothing was added.');
     return { familyCode: family.familyCode || '', email: mail, freeSlots: freeSlots(family), bookCredits: family.bookCredits || 0 };
 }, args));
+
+// ----- Funeral home portal setup (separate from the kids' portal) -----
+export const getFuneralSetup = webMethod(Permissions.SiteMember, async (...args) => run(async () => funeralStatus(), args));
+export const runFuneralSetup = webMethod(Permissions.SiteMember, async (...args) => run(async () => setupFuneral(), args));
+export const runFuneralSync = webMethod(Permissions.SiteMember, async (...args) => run(async () => syncAll(), args));
 
 export const testDropbox = webMethod(Permissions.SiteMember, async (...args) => run(async () => {
     const path = '/_connection-test.txt';

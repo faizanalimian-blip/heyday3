@@ -13,7 +13,7 @@ import {
     getPortal, setupFamily, addChild, beginMemory, addUploads, completeFile, completeFiles, deleteFile, retryFile, discardMemory,
     updateStory, listMemories, getFileLink, getChild, requestBook, setReminders, getCopyQuote, startCopyOrder
 } from 'backend/heyday-portal.web';
-import { getAdminStatus, connectDropbox, testDropbox, addByHand } from 'backend/heyday-admin.web';
+import { getAdminStatus, connectDropbox, testDropbox, addByHand, getFuneralSetup, runFuneralSetup, runFuneralSync } from 'backend/heyday-admin.web';
 import { getBackendBuild, getBackendDiagnostics } from 'backend/heyday-version.web';
 import { HEYDAY_BUILD } from 'public/heyday/build';
 import wixLocationFrontend from 'wix-location-frontend';
@@ -24,7 +24,7 @@ const PORTAL_API = {
     getPortal, setupFamily, addChild, beginMemory, addUploads, completeFile, completeFiles, deleteFile, retryFile, discardMemory,
     updateStory, listMemories, getFileLink, getChild, requestBook, setReminders, getCopyQuote, startCopyOrder
 };
-const ADMIN_API = { getAdminStatus, connectDropbox, testDropbox, addByHand };
+const ADMIN_API = { getAdminStatus, connectDropbox, testDropbox, addByHand, getFuneralSetup, runFuneralSetup, runFuneralSync };
 
 // Logs which build the frontend and backend are running (test sites can serve older code).
 function logBuild(mode) {
