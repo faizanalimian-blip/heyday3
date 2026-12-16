@@ -287,6 +287,13 @@ input[type=checkbox] { accent-color:var(--navy); }
 .checks li { display:flex; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); font-size:14px; }
 .dot { width:10px; height:10px; border-radius:50%; background:#c2c2c2; flex:none; }
 .dot.ok { background:#5d9a72; } .dot.bad { background:var(--coral); }
+.fold { margin-top:12px; border:1px solid var(--line); border-radius:12px; padding:0 14px; }
+.fold summary { display:flex; gap:10px; align-items:center; padding:12px 0; cursor:pointer; font-size:14px; font-weight:600; list-style:none; }
+.fold summary::-webkit-details-marker { display:none; }
+.fold summary::after { content:'Show'; margin-left:auto; font-weight:400; font-size:12px; opacity:.6; }
+.fold[open] summary::after { content:'Hide'; }
+.fold .checks { margin-top:0; } .fold .checks li:last-child { border-bottom:0; }
+.fold code { word-break:break-all; }
 code { font-size:13px; background:rgba(31,42,68,.06); padding:2px 6px; border-radius:6px; word-break:break-all; }
 `;
 
@@ -2195,6 +2202,12 @@ button.title:hover { background:rgba(31,42,68,.06); }
             if (!r.ok) return this.renderError(r.message);
             const s = r.data;
             const dot = ok => '<span class="dot ' + (ok ? 'ok' : 'bad') + '"></span>';
+            const fold = (label, items, isOk, row) => {
+                const bad = items.filter(x => !isOk(x)).length;
+                return '<details class="fold"><summary>' + dot(!bad) + esc(label) + ': ' + (bad ? bad + ' of ' + items.length + ' missing' : 'all ' + items.length + ' OK') + '</summary><ul class="checks">' +
+                    items.map(x => '<li>' + dot(isOk(x)) + row(x) + '</li>').join('') + '</ul></details>';
+            };
+            const settingRow = (x, empty) => '<div><b>' + esc(x.key) + '</b><br><code>' + esc(x.value || empty) + '</code></div>';
             this.$app.innerHTML = '<div class="wrap">' +
                 '<div class="grid"><section class="card"><p class="eyebrow">Dropbox</p><h2 style="font-size:30px;margin:8px 0">Connect Dropbox</h2><ul class="checks">' +
                 '<li>' + dot(s.dropbox.hasKey) + 'DROPBOX_APP_KEY in Secrets Manager</li>' +
@@ -2208,10 +2221,9 @@ button.title:hover { background:rgba(31,42,68,.06); }
                       (s.dropbox.connected ? '<button class="pill light" data-act="test">Test upload</button>' : '') + '</div>'
                     : '<p class="small muted" style="margin-top:14px">Add the app key and secret to the Secrets Manager first, then refresh.</p>') +
                 '<p class="form-error" id="aerr" role="alert"></p></section>' +
-                '<section class="card"><p class="eyebrow">Settings</p><h2 style="font-size:30px;margin:8px 0">HeydaySettings</h2><ul class="checks">' +
-                s.settings.map(x => '<li>' + dot(x.ok) + '<div><b>' + esc(x.key) + '</b><br><code>' + esc(x.value || 'missing') + '</code></div></li>').join('') + '</ul>' +
-                '<p class="eyebrow" style="margin-top:20px">Collections</p><ul class="checks">' +
-                Object.entries(s.counts).map(([k, v]) => '<li>' + dot(v !== null) + esc(k) + ': ' + (v === null ? 'missing' : v + ' items') + '</li>').join('') + '</ul></section>' +
+                '<section class="card"><p class="eyebrow">Settings</p><h2 style="font-size:30px;margin:8px 0">HeydaySettings</h2>' +
+                fold('Settings', s.settings, x => x.ok, x => settingRow(x, 'missing')) +
+                fold('Collections', Object.entries(s.counts), ([, v]) => v !== null, ([k, v]) => esc(k) + ': ' + (v === null ? 'missing' : v + ' items')) + '</section>' +
                 '<section class="card"><p class="eyebrow">Families</p><h2 style="font-size:30px;margin:8px 0">Add by hand</h2>' +
                 '<p class="small" style="line-height:1.5">Give a family a package or a book without an order (a gift, a phone order or a fix). ' +
                 'A package lets them add one more child. A book pays the rest of the book for the Package B child who tapped "Create My Book", otherwise it is kept as a spare.</p>' +
@@ -2245,22 +2257,33 @@ button.title:hover { background:rgba(31,42,68,.06); }
             });
             const ferr = this.$app.querySelector('#ferr');
             const fstatus = this.$app.querySelector('#fstatus');
+            let fstate = null;
+            const showLog = log => '<ul class="checks">' + log.map(l => '<li>' + dot(!/FAILED/.test(l)) + esc(l) + '</li>').join('') + '</ul>';
             const showFuneral = (st, log) => {
-                fstatus.innerHTML = (log ? '<ul class="checks">' + log.map(l => '<li>' + dot(!/FAILED/.test(l)) + esc(l) + '</li>').join('') + '</ul>' : '') +
-                    '<ul class="checks">' + st.collections.map(c => '<li>' + dot(c.count !== null) + esc(c.id) + ': ' + (c.count === null ? 'missing' : c.count + ' items') + '</li>').join('') + '</ul>' +
-                    '<ul class="checks">' + st.settings.map(x => '<li>' + dot(x.ok) + '<div><b>' + esc(x.key) + '</b><br><code>' + esc(x.value || 'empty') + '</code></div></li>').join('') + '</ul>';
+                fstate = st;
+                fstatus.innerHTML = (log && log.length ? showLog(log) : '') +
+                    fold('Collections', st.collections, c => c.count !== null, c => esc(c.id) + ': ' + (c.count === null ? 'missing' : c.count + ' items')) +
+                    fold('Settings', st.settings, x => x.ok, x => settingRow(x, 'empty'));
             };
             this.call('getFuneralSetup').then(fr => { if (fr.ok) showFuneral(fr.data); else fstatus.textContent = fr.message; });
             this.bind(this.$app, {
                 fsetup: async (e, el) => {
                     ferr.textContent = '';
                     el.disabled = true;
-                    fstatus.textContent = 'Setting up…';
-                    const res = await this.call('runFuneralSetup');
+                    // One collection per call, so no single call runs into the Wix time limit.
+                    const log = [];
+                    const missing = fstate ? fstate.collections.filter(c => c.count === null).map(c => c.id) : [];
+                    for (let i = 0; i < missing.length; i++) {
+                        fstatus.innerHTML = showLog(log) + '<p>Creating ' + esc(missing[i]) + ' (' + (i + 1) + ' of ' + missing.length + ')…</p>';
+                        const r1 = await this.call('runFuneralSetup', missing[i]);
+                        log.push(r1.ok ? r1.data.log[0] : missing[i] + ': FAILED (' + r1.message + ')');
+                    }
+                    fstatus.innerHTML = showLog(log) + '<p>Adding stages and settings…</p>';
+                    const res = await this.call('runFuneralSetup', 'finish');
                     el.disabled = false;
-                    if (!res.ok) { ferr.textContent = res.message; fstatus.textContent = ''; return; }
-                    showFuneral(res.data.status, res.data.log);
-                    this.toast('Funeral portal set up');
+                    if (!res.ok) { ferr.textContent = res.message; fstatus.innerHTML = showLog(log); return; }
+                    showFuneral(res.data.status, log.concat(res.data.log));
+                    this.toast(log.concat(res.data.log).some(l => /FAILED/.test(l)) ? 'Some steps failed' : 'Funeral portal set up');
                 },
                 fsync: async (e, el) => {
                     ferr.textContent = '';

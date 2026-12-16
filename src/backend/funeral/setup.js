@@ -40,10 +40,14 @@ export async function funeralStatus() {
     };
 }
 
-export async function setupFuneral() {
+// Each call does one small piece so it finishes well inside the Wix time limit:
+// step = a collection ID creates that collection, step = 'finish' adds the stages and settings.
+export async function setupFuneral(step) {
     const log = [];
-    for (const s of SCHEMAS) {
-        if (await exists(s.id)) { log.push(s.id + ': already there'); continue; }
+    if (step && step !== 'finish') {
+        const s = SCHEMAS.find(x => x.id === step);
+        if (!s) throw new Error('Unknown collection: ' + step);
+        if (await exists(s.id)) return { log: [s.id + ': already there'] };
         try {
             await api('createDataCollection')({
                 _id: s.id,
@@ -57,6 +61,7 @@ export async function setupFuneral() {
             console.error('[Funeral] could not create', s.id, e);
             log.push(s.id + ': FAILED (' + (e && e.message ? e.message : e) + ')');
         }
+        return { log };
     }
     if (await exists(F_COLLECTIONS.STAGES)) {
         let added = 0;
@@ -77,5 +82,6 @@ export async function setupFuneral() {
         if (!(key in settings)) { await setSetting(key, value); addedSettings += 1; }
     }
     log.push('Settings: ' + (addedSettings ? addedSettings + ' added' : 'all there'));
+    if (!(await exists(F_COLLECTIONS.STAGES))) log.unshift('Stages: FAILED (create the collections first)');
     return { log, status: await funeralStatus() };
 }

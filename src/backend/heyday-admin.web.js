@@ -100,7 +100,7 @@ export const addByHand = webMethod(Permissions.SiteMember, async (...args) => ru
 
 // ----- Funeral home portal setup (separate from the kids' portal) -----
 export const getFuneralSetup = webMethod(Permissions.SiteMember, async (...args) => run(async () => funeralStatus(), args));
-export const runFuneralSetup = webMethod(Permissions.SiteMember, async (...args) => run(async () => setupFuneral(), args));
+export const runFuneralSetup = webMethod(Permissions.SiteMember, async (...args) => run(async (step) => setupFuneral(step), args));
 export const runFuneralSync = webMethod(Permissions.SiteMember, async (...args) => run(async () => syncAll(), args));
 
 export const testDropbox = webMethod(Permissions.SiteMember, async (...args) => run(async () => {
