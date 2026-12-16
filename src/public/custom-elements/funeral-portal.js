@@ -14,16 +14,18 @@
     if (customElements.get('funeral-portal')) return;
 
     const FONT_HREF = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:wght@400;500;600;700&display=swap';
+    // The client's book fonts, for the previews in step 3.
+    const BOOK_FONTS_HREF = 'https://fonts.googleapis.com/css2?family=Glory&family=Josefin+Slab&family=Noto+Serif+Display&family=Nunito&family=Petit+Formal+Script&family=Playfair&family=Poppins&family=Quicksand&family=Sulphur+Point&display=swap';
     const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
     const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     const UPLOAD_PARALLEL = 3;
     const UPLOAD_TRIES = 3;
     const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const KINDS = [
-        { k: 'photo', label: 'Photos', short: 'Photos', icon: 'image', accept: 'image/*,.heic,.heif,.HEIC,.HEIF', tag: 'Favourite moments, ready for their next chapter.', hint: 'Images · Multiple files · Up to 150 MB each' },
-        { k: 'video', label: 'Videos', short: 'Videos', icon: 'video', accept: 'video/*', tag: 'Speeches, celebrations and moving moments.', hint: 'Videos · Multiple files · Up to 150 MB each' },
-        { k: 'audio', label: 'Voice recordings', short: 'Recordings', icon: 'mic', accept: 'audio/*,.m4a,.mp3,.wav,.aac', tag: 'Voices, songs and messages worth keeping.', hint: 'Audio · Multiple files · Up to 150 MB each' },
-        { k: 'story', label: 'Stories', short: 'Stories', icon: 'pen', tag: 'A life story, memories or a eulogy, in their own words.', hint: 'Type or paste the text' },
+        { k: 'photo', label: 'Photos', short: 'Photos', icon: 'image', accept: 'image/*,.heic,.heif,.HEIC,.HEIF', tag: 'Favourite moments, ready for their next chapter.', hint: 'Images · Up to {photo} photos · Up to 150 MB each' },
+        { k: 'video', label: 'Videos', short: 'Videos', icon: 'video', accept: 'video/*', tag: 'Speeches, celebrations and moving moments.', hint: 'Videos · Up to {rec} videos and recordings in total · Up to 150 MB each' },
+        { k: 'audio', label: 'Voice recordings & audio', short: 'Recordings', icon: 'mic', accept: 'audio/*,.m4a,.mp3,.wav,.aac', tag: 'Voices, songs and messages worth keeping.', hint: 'Audio, e.g. voice messages or songs · Up to {rec} videos and recordings in total · Up to 150 MB each' },
+        { k: 'story', label: 'Stories', short: 'Stories', icon: 'pen', accept: '.doc,.docx,.pdf,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', exts: ['doc', 'docx', 'pdf'], tag: 'A life story, memories or a eulogy, in their own words.', hint: 'Word (.doc, .docx) or PDF · Up to 150 MB each' },
         { k: 'artefact', label: 'Artefacts & Memorabilia', short: 'Artefacts', icon: 'box', accept: 'image/*,application/pdf,.pdf,.heic,.heif', tag: 'Letters, certificates and treasured keepsakes.', hint: 'Scans or photos · PDF or images · Up to 150 MB each' }
     ];
     const STAGE_CLASS = {
@@ -247,6 +249,11 @@ a{color:var(--btn)}
 .opt b{display:block;font-size:16px;font-weight:500;color:var(--head)}
 .opt span.t{display:block;font-size:15px;color:#55544d;margin-top:6px}
 .opt .txt{margin-top:14px}
+.opts2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.qty{display:flex;gap:8px;align-items:center}
+.qty button{width:50px;height:52px;border:1px solid var(--line2);background:var(--card);border-radius:8px;display:grid;place-items:center;color:var(--head)}
+.qty button:hover{background:var(--green)}
+.field .qty input{width:90px;text-align:center;font-size:17px;padding:13px 8px}
 .check{display:flex;gap:14px;align-items:flex-start;background:var(--green);border-radius:8px;padding:18px 20px;cursor:pointer;font-size:14px}
 .check input{margin-top:2px;accent-color:var(--btn);width:18px;height:18px;flex:0 0 18px}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:6px}
@@ -334,6 +341,10 @@ a{color:var(--btn)}
 .story{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:18px 20px;margin-bottom:12px}
 .story h3{font-size:23px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .story p{margin:8px 0 0;font-size:13.5px;color:var(--ink);white-space:pre-wrap}
+.gap:not(:empty){margin-bottom:16px}
+.storyadd{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.storyadd .drop{padding:30px;margin:0}
+.storyadd .drop h3{font-size:28px}
 /* preferences */
 .prefs{display:grid;grid-template-columns:200px minmax(0,1fr);gap:34px;align-items:start}
 .coverframe{border:1px solid var(--line);border-radius:6px;padding:10px;background:var(--card);text-align:center}
@@ -346,9 +357,9 @@ a{color:var(--btn)}
 .cover small{display:block;font-size:10.5px;padding:6px 2px 0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cover.on{border-color:var(--btn);box-shadow:0 0 0 3px var(--active)}
 .cover.on::after{content:"✓";position:absolute;top:12px;right:12px;width:22px;height:22px;border-radius:50%;background:var(--btn);color:#fff;font-size:12px;display:grid;place-items:center}
-.fonts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.fontopt{border:1px solid var(--line2);border-radius:8px;padding:18px;background:var(--card);text-align:left}
-.fontopt b{display:block;font-size:26px;font-weight:500;color:var(--head);line-height:1.1}
+.fonts{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.fontopt{border:1px solid var(--line2);border-radius:8px;padding:18px;background:var(--card);text-align:left;min-width:0}
+.fontopt b{display:block;font-size:22px;font-weight:400;color:var(--head);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fontopt small{font-size:12px;color:var(--muted)}
 .fontopt.on{border-color:var(--btn);background:#fbfcf8;box-shadow:0 0 0 3px var(--active)}
 /* proof page */
@@ -398,9 +409,10 @@ a{color:var(--btn)}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#2f3329;color:#ecebe3;border-radius:10px;padding:12px 18px;font-size:13.5px;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:92vw}
 .toast.show{opacity:1;transform:translateX(-50%)}
 @media (max-width:1180px){
- .grid2,.pgrid{grid-template-columns:minmax(0,1fr)}
+ .grid2,.pgrid,.storyadd{grid-template-columns:minmax(0,1fr)}
  .main{padding:40px 32px 60px}
  .topbar{padding:0 32px}
+ .steps li .t{display:none}.steps li.cur .t{display:inline}
 }
 @media (max-width:900px){
  .app{grid-template-columns:minmax(0,1fr)}
@@ -427,7 +439,7 @@ a{color:var(--btn)}
  .card{padding:24px 20px}
  .card h2{font-size:28px}
  .fgrid{grid-template-columns:1fr}
- .steps{gap:10px}.steps li .t{display:none}.steps li.cur .t{display:inline}
+ .steps{gap:6px}.steps li.line{min-width:6px}.steps li .t{display:none}.steps li.cur .t{display:inline}
  .counts{grid-template-columns:repeat(2,1fr);row-gap:16px}
  .counts div{border-left:0;justify-content:flex-start;padding-left:14px}
  .trk{flex-direction:column;margin:26px 0}
@@ -436,6 +448,7 @@ a{color:var(--btn)}
  .trk .dot{margin:0;flex:0 0 34px}
  .prefs{grid-template-columns:1fr}
  .fonts{grid-template-columns:1fr}
+ .opts2{grid-template-columns:1fr}
  .tbl thead{display:none}
  .tbl tr{display:block;border-top:1px solid var(--line);padding:12px 0}
  .tbl td{display:flex;justify-content:space-between;gap:10px;border:0;padding:6px 20px!important}
@@ -467,13 +480,14 @@ a{color:var(--btn)}
         }
 
         connectedCallback() {
-            if (!document.querySelector('link[data-funeral-fonts]')) {
+            [[FONT_HREF, 'data-funeral-fonts'], [BOOK_FONTS_HREF, 'data-funeral-book-fonts']].forEach(([href, attr]) => {
+                if (document.querySelector('link[' + attr + ']')) return;
                 const link = document.createElement('link');
                 link.rel = 'stylesheet';
-                link.href = FONT_HREF;
-                link.setAttribute('data-funeral-fonts', '');
+                link.href = href;
+                link.setAttribute(attr, '');
                 document.head.appendChild(link);
-            }
+            });
             if (this.$app) return;
             this.root.innerHTML = '<style>' + CSS + '</style><div class="root"><div id="app"></div><div id="layer"></div><div class="toast" id="toast" role="status" aria-live="polite"></div></div>';
             this.$app = this.root.getElementById('app');
@@ -690,7 +704,9 @@ a{color:var(--btn)}
 
         step1Html() {
             const d = this.d, o = this.order;
-            const v = o || { personName: '', branchId: d.me.branchId, staffId: d.me.id, useRegistered: true, deliveryAddress: '' };
+            const v = o || { personName: '', branchId: d.me.branchId, staffId: d.me.id, useRegistered: true, deliveryAddress: '', bookSize: '', copies: 1 };
+            const maxCopies = d.limits.maxCopies || 20;
+            const bookName = d.bookName || 'Remembrance Book';
             const branchSel = v.branchId || (d.branches[0] && d.branches[0].id);
             const reg = v.useRegistered;
             return '<div class="card"><div class="tile">' + ic('book', 26) + '</div><h2>A little about this book.</h2><p class="lede" style="margin-bottom:34px">Tell us who we\'re remembering and which team member is taking care of the order.</p>' +
@@ -703,6 +719,11 @@ a{color:var(--btn)}
                 (d.branches.length ? '<div class="field"><label for="w_home">Funeral home</label><input id="w_home" readonly value="' + esc(d.home.name) + '"></div>' : '<div></div>') +
                 '</div>' +
                 '<div class="strip">' + ic('users', 22) + 'Your team manages the family relationship. Heyday takes care of creating and producing the book.</div>' +
+                '<hr class="divider"><h2>The Book</h2><p class="lede" style="margin:12px 0 26px;font-size:15px;color:#55544d">Choose the size of the ' + esc(bookName) + ' and how many copies you need.</p>' +
+                '<div class="opts2">' + (d.bookSizes || ['A5', 'A4']).map(sz => '<label class="opt' + (v.bookSize === sz ? ' on' : '') + '"><input type="radio" name="w_size" value="' + esc(sz) + '" data-act="sizeType"' + (v.bookSize === sz ? ' checked' : '') + '><span class="box">' + ic('check', 14) + '</span><span><b>' + esc(sz) + '</b><span class="t">' + esc(bookName) + '</span></span></label>').join('') + '</div>' +
+                '<div class="field" style="margin:10px 0 0"><label for="w_copies">Number of copies</label><div class="qty"><button type="button" data-act="qty" data-d="-1" aria-label="One copy fewer">' + ic('minus', 16) + '</button>' +
+                '<input id="w_copies" type="number" min="1" max="' + maxCopies + '" step="1" inputmode="numeric" value="' + esc(v.copies || 1) + '"><button type="button" data-act="qty" data-d="1" aria-label="One copy more">' + ic('plus', 16) + '</button></div>' +
+                '<span class="hint">Copies of the same book, from 1 to ' + maxCopies + '.</span></div>' +
                 '<hr class="divider"><h2>Delivery Details</h2><p class="lede" style="margin:12px 0 26px;font-size:15px;color:#55544d">Choose one destination for all copies in this order. Heyday will use these details when dispatching your books.</p>' +
                 '<label class="opt' + (reg ? ' on' : '') + '"><input type="radio" name="w_del" value="reg" data-act="delType"' + (reg ? ' checked' : '') + '><span class="box">' + ic('check', 14) + '</span><span><b>Send to our registered business address.</b><span class="t">' + esc(d.home.address || '(not set yet – please contact Heyday)') + '</span></span></label>' +
                 '<label class="opt' + (!reg ? ' on' : '') + '"><input type="radio" name="w_del" value="other" data-act="delType"' + (!reg ? ' checked' : '') + '><span class="box">' + ic('check', 14) + '</span><span style="flex:1"><b>Enter a different delivery address.</b>' +
@@ -715,7 +736,10 @@ a{color:var(--btn)}
         readStep1() {
             const $ = s => this.root.querySelector(s);
             const reg = this.root.querySelector('input[name="w_del"]:checked');
+            const size = this.root.querySelector('input[name="w_size"]:checked');
             return {
+                bookSize: size ? size.value : '',
+                copies: Number($('#w_copies').value),
                 orderId: this.order ? this.order.id : null,
                 personName: $('#w_person').value.trim(),
                 branchId: $('#w_branch') ? $('#w_branch').value : null,
@@ -730,6 +754,9 @@ a{color:var(--btn)}
             const err = this.root.querySelector('#w1err');
             err.textContent = '';
             if (!p.personName) { err.textContent = 'Please enter the name of the person featured in the book.'; return false; }
+            if (!p.bookSize) { err.textContent = 'Please choose the book size: A5 or A4.'; return false; }
+            const maxCopies = this.d.limits.maxCopies || 20;
+            if (!Number.isInteger(p.copies) || p.copies < 1 || p.copies > maxCopies) { err.textContent = 'Please choose between 1 and ' + maxCopies + ' copies.'; return false; }
             if (!p.useRegistered && !p.deliveryAddress) { err.textContent = 'Please enter the delivery address.'; return false; }
             const label = btn ? btn.innerHTML : '';
             if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
@@ -744,11 +771,25 @@ a{color:var(--btn)}
 
         kindCount(k) {
             const o = this.order;
-            return k === 'story' ? o.stories.length : o.files.filter(f => f.kind === k).length;
+            return o.files.filter(f => f.kind === k).length + (k === 'story' ? o.stories.length : 0);
+        }
+
+        // Fills in the client's limits ({photo} = 240, {rec} = 20) in the upload hints.
+        hintOf(k) {
+            const groups = (this.d.limits && this.d.limits.files) || [];
+            const max = kind => { const g = groups.find(x => x.kinds.includes(kind)); return g ? g.max : ''; };
+            return k.hint.replace('{photo}', max('photo')).replace('{rec}', max('video'));
+        }
+
+        // "A4 Remembrance Book · 2 copies"
+        bookText(o) {
+            if (!o.bookSize) return 'Not chosen yet';
+            const n = Number(o.copies) || 1;
+            return o.bookSize + ' ' + (this.d.bookName || 'Remembrance Book') + ' · ' + n + (n === 1 ? ' copy' : ' copies');
         }
 
         kindTabsHtml(act) {
-            return '<div class="ktabs" role="tablist">' + KINDS.map(k => '<button role="tab" class="' + (this.kindTab === k.k ? 'on' : '') + '" data-act="' + act + '" data-k="' + k.k + '">' + esc(k.k === 'audio' ? 'Recordings' : k.label) +
+            return '<div class="ktabs" role="tablist">' + KINDS.map(k => '<button role="tab" class="' + (this.kindTab === k.k ? 'on' : '') + '" data-act="' + act + '" data-k="' + k.k + '">' + esc(act === 'otab' || k.k === 'audio' ? k.short : k.label) +
                 ' <span class="c" data-count="' + k.k + '">' + this.kindCount(k.k) + '</span></button>').join('') + '</div>';
         }
 
@@ -763,7 +804,7 @@ a{color:var(--btn)}
             if (k.k === 'story') sect = this.storySectHtml();
             else {
                 sect = '<div class="sect" data-kind="' + k.k + '"><div class="drop"><div class="tile">' + ic(k.icon, 26) + '</div><h3>' + esc(k.label) + '</h3><p>' + esc(k.tag) + '</p>' +
-                    '<label class="btn ghost">' + ic('upload', 18) + 'Browse files<input type="file" multiple hidden accept="' + esc(k.accept) + '" data-act="pick" data-kind="' + k.k + '"></label><small>' + esc(k.hint) + '</small></div>' +
+                    '<label class="btn ghost">' + ic('upload', 18) + 'Browse files<input type="file" multiple hidden accept="' + esc(k.accept) + '" data-act="pick" data-kind="' + k.k + '"></label><small>' + esc(this.hintOf(k)) + '</small></div>' +
                     '<p class="below">Add a short note to anything that needs context: who is in the photo, who is speaking and how they\'re related. Notes are optional.</p>' +
                     '<div class="fgrid3" id="up-' + k.k + '"></div><div class="fgrid3" id="files-' + k.k + '" style="margin-top:16px">' + this.order.files.filter(f => f.kind === k.k).map(f => this.fileCardHtml(f, true)).join('') + '</div></div>';
             }
@@ -774,20 +815,24 @@ a{color:var(--btn)}
 
         storySectHtml() {
             const o = this.order;
+            const k = KINDS.find(x => x.k === 'story');
             return '<div class="sect" data-kind="story">' + o.stories.map(s => '<div class="story"><h3><span>' + esc(s.title) + '</span><button class="link red" style="font-size:12.5px;font-family:var(--sans)" data-act="delStory" data-id="' + esc(s.id) + '">' + ic('trash', 15) + 'Remove</button></h3>' +
                 '<p>' + esc(s.text.length > 400 ? s.text.slice(0, 400) + '…' : s.text) + '</p></div>').join('') +
-                '<div class="drop" style="text-align:left;padding:30px"><h3 style="font-size:28px">Add a story</h3><p style="margin:8px 0 20px">' + esc(KINDS[3].tag) + '</p>' +
+                '<div class="fgrid3 gap" id="up-story"></div><div class="fgrid3 gap" id="files-story">' + o.files.filter(f => f.kind === 'story').map(f => this.fileCardHtml(f, true)).join('') + '</div>' +
+                '<div class="storyadd"><div class="drop" style="text-align:left"><h3>Type a story</h3><p style="margin:8px 0 20px">' + esc(k.tag) + '</p>' +
                 '<div class="field"><label for="st_title">Title</label><input id="st_title" maxlength="150" placeholder="e.g. Her life story"></div>' +
                 '<div class="field"><label for="st_text">Story</label><textarea id="st_text" rows="7" placeholder="Type or paste the story here"></textarea></div>' +
-                '<button class="btn" data-act="addStory">' + ic('plus', 16) + 'Add story</button><p class="err" id="sterr"></p></div></div>';
+                '<button class="btn" data-act="addStory">' + ic('plus', 16) + 'Add story</button><p class="err" id="sterr"></p></div>' +
+                '<div class="drop"><div class="tile">' + ic('file', 26) + '</div><h3>Or upload a document</h3><p>Already written? Upload the Word or PDF file.</p>' +
+                '<label class="btn ghost">' + ic('upload', 18) + 'Browse files<input type="file" multiple hidden accept="' + esc(k.accept) + '" data-act="pick" data-kind="story"></label><small>' + esc(this.hintOf(k)) + '</small></div></div></div>';
         }
 
         phHtml(f, kind) {
             const name = f.name || '';
             if (f.thumb) return '<div class="ph" style="background-image:url(' + f.thumb + ')">' + (kind === 'video' ? '<span class="tag">Video</span>' : '') + '</div>';
             const k = KINDS.find(x => x.k === kind) || {};
-            const label = /\.(heic|heif)$/i.test(name) ? 'HEIC' : /\.pdf$/i.test(name) ? 'PDF' : '';
-            return '<div class="ph">' + ic(label === 'PDF' ? 'file' : k.icon || 'file', 34) + (label ? '<span class="tag">' + label + '</span>' : '') + '</div>';
+            const label = /\.(heic|heif)$/i.test(name) ? 'HEIC' : /\.pdf$/i.test(name) ? 'PDF' : /\.docx?$/i.test(name) ? 'WORD' : '';
+            return '<div class="ph">' + ic(label === 'PDF' || label === 'WORD' ? 'file' : k.icon || 'file', 34) + (label ? '<span class="tag">' + label + '</span>' : '') + '</div>';
         }
 
         fileCardHtml(f, editable) {
@@ -832,11 +877,25 @@ a{color:var(--btn)}
 
         async addFiles(kind, fileList) {
             const max = this.d.limits.maxFileBytes;
+            const kd = KINDS.find(x => x.k === kind) || {};
+            // The client's limits: 240 photos, 20 videos and recordings together.
+            const group = ((this.d.limits && this.d.limits.files) || []).find(g => g.kinds.includes(kind));
+            let left = Infinity;
+            if (group) {
+                const used = this.order.files.filter(f => group.kinds.includes(f.kind) && f.state === 'saved').length +
+                    this.uploads.filter(u => group.kinds.includes(u.kind) && busyStates.includes(u.status)).length;
+                left = Math.max(0, group.max - used);
+            }
             const items = [];
             for (const file of Array.from(fileList)) {
                 const u = { id: Math.random().toString(36).slice(2), kind, file, name: file.name, size: file.size, status: 'waiting', progress: 0, thumb: '', duration: 0, error: '' };
-                if (file.size > max) { u.status = 'error'; u.error = 'This file is larger than 150 MB. Please shorten it, or contact Heyday and we\'ll help.'; }
+                const dot = file.name.lastIndexOf('.');
+                const ext = dot > 0 ? file.name.slice(dot + 1).toLowerCase() : '';
+                if (kd.exts && !kd.exts.includes(ext)) { u.status = 'error'; u.error = 'Please upload a Word (.doc, .docx) or PDF file.'; }
+                else if (file.size > max) { u.status = 'error'; u.error = 'This file is larger than 150 MB. Please shorten it, or contact Heyday and we\'ll help.'; }
                 else if (!file.size) { u.status = 'error'; u.error = 'This file is empty.'; }
+                else if (left <= 0) { u.status = 'error'; u.error = 'Not added: a book can have up to ' + group.max + ' ' + group.label + '.'; }
+                else left -= 1;
                 this.uploads.push(u);
                 if (u.status !== 'error') items.push(u);
             }
@@ -855,7 +914,7 @@ a{color:var(--btn)}
         }
 
         queueThumb(u) {
-            if (u.kind === 'audio') return Promise.resolve('');
+            if (u.kind === 'audio' || u.kind === 'story') return Promise.resolve('');
             this.thumbChain = this.thumbChain || [Promise.resolve(), Promise.resolve()];
             const lane = (this.thumbLane = ((this.thumbLane || 0) + 1) % 2);
             const p = this.thumbChain[lane].then(() => (u.kind === 'video' ? videoThumb(u.file) : photoThumb(u.file))).catch(() => '')
@@ -997,13 +1056,14 @@ a{color:var(--btn)}
         step3Html() {
             const o = this.order, d = this.d;
             const photos = o.files.filter(f => f.kind === 'photo');
-            const font = o.font || d.fonts[0];
+            const font = o.font || '';
             return '<div class="card"><h2>Book preferences</h2><p class="lede" style="margin-bottom:30px">You can leave anything you\'re unsure about. Heyday will be in touch.</p>' +
                 '<div class="field"><span class="lbl">Cover photograph</span><span class="hint">Choose one of the photos you uploaded.</span>' +
                 (photos.length ? '<div class="covers">' + photos.map(p => '<button class="cover ' + (o.coverFileId === p.id ? 'on' : '') + '" data-act="cover" data-f="' + esc(p.id) + '"><div class="ph" style="' + (p.thumb ? 'background-image:url(' + p.thumb + ')' : '') + '">' + (p.thumb ? '' : ic('image', 26)) + '</div><small>' + esc(p.name) + '</small></button>').join('') + '</div>'
                     : '<div class="info">' + ic('image', 18) + 'No photos yet. Go back to step 2 to add some.</div>') + '</div>' +
                 '<div class="field"><label for="w_wording">Cover wording</label><textarea id="w_wording" rows="2" maxlength="300" placeholder="e.g. Margaret Smith&#10;A life beautifully remembered">' + esc(o.coverWording) + '</textarea></div>' +
-                '<div class="field"><span class="lbl">Font</span><input type="hidden" id="w_font" value="' + esc(font) + '"><div class="fonts">' +
+                '<div class="field"><span class="lbl">Font</span><span class="hint">Optional. If you\'re not sure, leave it with us.</span><input type="hidden" id="w_font" value="' + esc(font) + '"><div class="fonts">' +
+                '<button class="fontopt ' + (!font ? 'on' : '') + '" data-act="font" data-font=""><b style="font-family:var(--sans);font-size:17px">No preference</b><small>Heyday will choose</small></button>' +
                 d.fonts.map(f => '<button class="fontopt ' + (font === f ? 'on' : '') + '" data-act="font" data-font="' + esc(f) + '"><b style="font-family:\'' + esc(f) + '\',serif">A life remembered</b><small>' + esc(f) + '</small></button>').join('') + '</div></div>' +
                 '<div class="field"><label for="w_comments">Additional comments &amp; special instructions</label><textarea id="w_comments" rows="4" maxlength="3000" placeholder="e.g. A warm, understated design. Please include the garden photographs.">' + esc(o.comments) + '</textarea></div>' +
                 '<p class="err" id="w3err"></p></div>' +
@@ -1026,8 +1086,8 @@ a{color:var(--btn)}
             const cover = o.files.find(f => f.id === o.coverFileId);
             return '<div class="prefs"><div class="coverframe"><div class="ph" style="' + (cover && cover.thumb ? 'background-image:url(' + cover.thumb + ')' : '') + '">' + (cover && cover.thumb ? '' : ic('image', 30)) + '</div><small>' + (cover ? 'Selected cover photograph' : 'No cover photo chosen') + '</small></div>' +
                 '<div><div class="eyebrow">Cover wording' + (editLink ? ' <button class="link u" style="font-size:11px;letter-spacing:0;text-transform:none" data-act="step" data-s="3">Edit</button>' : '') + '</div>' +
-                '<p class="wording" style="font-family:\'' + esc(o.font) + '\',var(--serif)">' + esc(o.coverWording || o.personName || '') + '</p>' +
-                '<dl class="dl"><dt>Selected font</dt><dd>' + esc(o.font) + '</dd><dt>Additional comments &amp; special instructions</dt><dd>' + esc(o.comments || '–') + '</dd></dl></div></div>';
+                '<p class="wording" style="font-family:' + (o.font ? '\'' + esc(o.font) + '\',' : '') + 'var(--serif)">' + esc(o.coverWording || o.personName || '') + '</p>' +
+                '<dl class="dl"><dt>Selected font</dt><dd>' + esc(o.font || 'No preference, Heyday will choose') + '</dd><dt>Additional comments &amp; special instructions</dt><dd>' + esc(o.comments || '–') + '</dd></dl></div></div>';
         }
 
         step4Html() {
@@ -1044,7 +1104,7 @@ a{color:var(--btn)}
                 '<p class="err" id="w4err"></p></div></div>' +
                 '<div class="aside"><div class="card"><h2>Order details</h2><dl class="dl"><dt>Person in the book</dt><dd>' + esc(o.personName) + '</dd><dt>Funeral home</dt><dd>' + esc(d.home.name) + '</dd>' +
                 (d.branches.length ? '<dt>Location / branch</dt><dd>' + esc(o.branchName || '–') + '</dd>' : '') +
-                '<dt>Staff member</dt><dd>' + esc(staff ? staff.name : o.staffName) + '</dd><dt>Delivery address</dt><dd>' + esc(o.deliveryText || '–') + '</dd></dl>' +
+                '<dt>Staff member</dt><dd>' + esc(staff ? staff.name : o.staffName) + '</dd><dt>Book</dt><dd>' + esc(this.bookText(o)) + '</dd><dt>Delivery address</dt><dd>' + esc(o.deliveryText || '–') + '</dd></dl>' +
                 '<button class="btn ghost wide" style="margin-top:28px" data-act="step" data-s="1">Edit details</button></div></div></div>' +
                 '<div class="foot"><button class="btn ghost" data-act="step" data-s="3">' + ic('left', 16) + 'Back</button><div class="row">' + this.draftNote() + '<button class="btn" id="subgo" data-act="submit" disabled>Submit order ' + ic('check', 16) + '</button></div></div>';
         }
@@ -1111,7 +1171,11 @@ a{color:var(--btn)}
                     '<small>' + esc(h.by || '') + (h.by && h.at ? ' · ' : '') + fmtTime(h.at) + '</small>' + (h.notes ? '<div class="quote">' + esc(h.notes) + '</div>' : '') + '</li>').join('') + '</ul></div>';
             const k = KINDS.find(x => x.k === this.kindTab) || KINDS[0];
             let list;
-            if (k.k === 'story') list = o.stories.length ? o.stories.map(s => '<div class="story"><h3>' + esc(s.title) + '</h3><p>' + esc(s.text) + '</p></div>').join('') : '<div class="empty">No stories added.</div>';
+            if (k.k === 'story') {
+                const docs = o.files.filter(f => f.kind === 'story');
+                list = o.stories.length || docs.length ? o.stories.map(s => '<div class="story"><h3>' + esc(s.title) + '</h3><p>' + esc(s.text) + '</p></div>').join('') +
+                    (docs.length ? '<div class="fgrid3" style="margin-top:12px">' + docs.map(f => this.fileCardHtml(f, false)).join('') + '</div>' : '') : '<div class="empty">No stories added.</div>';
+            }
             else {
                 const files = o.files.filter(f => f.kind === k.k);
                 list = files.length ? '<div class="fgrid3">' + files.map(f => this.fileCardHtml(f, false)).join('') + '</div>' : '<div class="empty">No ' + esc(k.label.toLowerCase()) + ' added.</div>';
@@ -1128,7 +1192,7 @@ a{color:var(--btn)}
                 '<div class="grid2"><div>' + (this.orderTab === 'content' ? content : overview) + '</div>' +
                 '<div class="aside"><div class="card"><h2>Order details</h2><dl class="dl"><dt>Funeral home</dt><dd>' + esc(d.home.name) + '</dd>' +
                 (d.branches.length ? '<dt>Location / branch</dt><dd>' + esc(o.branchName || '–') + '</dd>' : '') +
-                '<dt>Submitted by</dt><dd>' + esc(o.submittedBy || '–') + '</dd><dt>Staff member</dt><dd>' + esc(o.staffName || '–') + '</dd>' +
+                '<dt>Submitted by</dt><dd>' + esc(o.submittedBy || '–') + '</dd><dt>Staff member</dt><dd>' + esc(o.staffName || '–') + '</dd><dt>Book</dt><dd>' + esc(this.bookText(o)) + '</dd>' +
                 '<dt>Order terms</dt><dd>Accepted ' + fmtTime(o.termsAcceptedDate) + '</dd><dt>Book review</dt><dd>' + esc(this.bookReview(o)) + '</dd></dl>' +
                 (latest ? '<button class="btn ghost wide" style="margin-top:30px" data-act="proof" data-p="' + esc(latest.id) + '">' + ic('book', 18) + 'Open My Book</button>' : '') + '</div>' +
                 '<div class="care">' + ic('heart', 26) + '<h3>We\'re here for you. And the stories you care for.</h3><a href="mailto:' + esc(d.supportEmail) + '?subject=' + encodeURIComponent('Order ' + o.number) + '">Contact Heyday ' + ic('right', 16) + '</a></div></div></div>';
@@ -1290,7 +1354,7 @@ a{color:var(--btn)}
             const el = e.target.closest('[data-act]');
             if (!el) return;
             const a = el.dataset.act;
-            if (['pick', 'note', 'branch', 'delType', 'pver', 'pg'].includes(a)) return;
+            if (['pick', 'note', 'branch', 'delType', 'sizeType', 'pver', 'pg'].includes(a)) return;
             switch (a) {
                 case 'login': this.dispatchEvent(new CustomEvent('login')); break;
                 case 'logout': this.dispatchEvent(new CustomEvent('logout')); break;
@@ -1328,6 +1392,13 @@ a{color:var(--btn)}
                     break;
                 }
                 case 'step': this.goStep(Number(el.dataset.s)); break;
+                case 'qty': {
+                    const input = this.root.querySelector('#w_copies');
+                    if (!input) return;
+                    const maxCopies = this.d.limits.maxCopies || 20;
+                    input.value = Math.min(maxCopies, Math.max(1, (parseInt(input.value, 10) || 1) + Number(el.dataset.d)));
+                    break;
+                }
                 case 'ktab':
                     if (this.kindTab === el.dataset.k) return;
                     await this.flushNotes();
@@ -1442,10 +1513,12 @@ a{color:var(--btn)}
             if (el.id === 'su') { const b = this.root.querySelector('#sugo'); if (b) b.disabled = !el.checked; }
             if (el.id === 'ot') { const b = this.root.querySelector('#subgo'); if (b) b.disabled = !el.checked; }
             if (a === 'branch') { this.branch = el.value; this.render(); }
+            if (a === 'delType' || a === 'sizeType') {
+                this.root.querySelectorAll('input[name="' + el.name + '"]').forEach(i => { const box = i.closest('.opt'); if (box) box.classList.toggle('on', i.checked); });
+            }
             if (a === 'delType') {
                 const addr = this.root.querySelector('#w_addr');
                 addr.hidden = el.value !== 'other';
-                this.root.querySelectorAll('.opt').forEach(r => r.classList.toggle('on', r.contains(el)));
                 if (!addr.hidden) addr.focus();
             }
             if (a === 'pick' && el.files && el.files.length) {

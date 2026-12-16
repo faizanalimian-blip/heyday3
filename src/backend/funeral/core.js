@@ -11,7 +11,7 @@ import { elevate } from 'wix-auth';
 import * as dropbox from 'backend/heyday/dropbox';
 import {
     F_COLLECTIONS as C, STAGES, STAGE, stageTitle, F_LIMITS, KINDS, STORIES_FOLDER, PROOFS_FOLDER, ROOT_FOLDER,
-    FONTS, F_SETTINGS, F_EMAILS
+    FONTS, F_SETTINGS, F_EMAILS, FILE_LIMITS, BOOK_NAME, BOOK_SIZES
 } from './config';
 
 const OPTS = { suppressAuth: true, suppressHooks: true };
@@ -269,10 +269,21 @@ function deliveryText(order, home) {
     return order.usesRegisteredAddress !== false ? (home.address || '') : (order.deliveryAddress || '');
 }
 
+// "A4 Remembrance Book, 2 copies" (or '' when the size isn't chosen yet).
+function bookText(order) {
+    if (!BOOK_SIZES.includes(order.bookSize)) return '';
+    const n = Number(order.copies) || 1;
+    return order.bookSize + ' ' + BOOK_NAME + ', ' + n + (n === 1 ? ' copy' : ' copies');
+}
+const fontText = order => order.font || 'Not chosen (Heyday to choose)';
+
 // Step 1: create the draft, or update it.
-export async function saveOrderDetails(who, { orderId, personName, branchId, staffId, useRegistered, deliveryAddress } = {}) {
+export async function saveOrderDetails(who, { orderId, personName, branchId, staffId, useRegistered, deliveryAddress, bookSize, copies } = {}) {
     const name = clean(personName, 120);
     if (!name) fail('INVALID', 'Please enter the name of the person featured in the book.');
+    if (!BOOK_SIZES.includes(bookSize)) fail('INVALID', 'Please choose the book size: A5 or A4.');
+    const count = Number(copies);
+    if (!Number.isInteger(count) || count < 1 || count > F_LIMITS.MAX_COPIES) fail('INVALID', 'Please choose between 1 and ' + F_LIMITS.MAX_COPIES + ' copies.');
     const branches = await listBranches(who.home._id);
     let branch = null;
     if (branches.length) {
@@ -293,10 +304,12 @@ export async function saveOrderDetails(who, { orderId, personName, branchId, sta
         await ensureHomeCode(who.home);
         order = await wixData.insert(C.ORDERS, {
             title: 'New order', stage: STAGE.DRAFT, confirmedStage: STAGE.DRAFT, reachedStages: [], emailsSent: [],
-            home: who.home._id, personName: name, font: FONTS[0], stageLog: ''
+            home: who.home._id, personName: name, font: '', stageLog: ''
         }, OPTS);
     }
     order.personName = name;
+    order.bookSize = bookSize;
+    order.copies = count;
     order.branch = branch ? branch._id : null;
     order.staff = staff._id;
     order.usesRegisteredAddress = registered;
@@ -334,7 +347,7 @@ export async function savePreferences(who, { orderId, coverFileId, wording, font
         order.coverPhoto = '';
     }
     order.coverWording = clean(wording, 300);
-    order.font = FONTS.includes(font) ? font : FONTS[0];
+    order.font = FONTS.includes(font) ? font : '';
     order.comments = clean(comments, 3000);
     await wixData.update(C.ORDERS, order, OPTS);
     return getOrder(who, order._id);
@@ -356,7 +369,7 @@ export async function deleteDraft(who, orderId) {
 
 function contentSummary(files, stories) {
     const n = k => files.filter(f => f.kind === k).length;
-    return n('photo') + ' photos, ' + n('video') + ' videos, ' + n('audio') + ' recordings, ' + stories.length + ' stories, ' + n('artefact') + ' artefacts';
+    return n('photo') + ' photos, ' + n('video') + ' videos, ' + n('audio') + ' recordings, ' + (stories.length + n('story')) + ' stories, ' + n('artefact') + ' artefacts';
 }
 
 function notesText(order, files) {
@@ -382,6 +395,7 @@ export async function submitOrder(who, { orderId, acceptedTerms, termsLink } = {
     const order = await requireOrder(who, orderId);
     assertDraft(order);
     if (acceptedTerms !== true) fail('TERMS', 'Please tick the box to accept the order terms.');
+    if (!bookText(order)) fail('INVALID', 'Please choose the book size (A5 or A4) and the number of copies in step 1.');
     const files = (await findAll(wixData.query(C.FILES).eq('order', order._id).eq('state', 'saved'))).sort(byName);
     const stories = await findAll(wixData.query(C.STORIES).eq('order', order._id));
     if (!files.length && !stories.length) fail('INVALID', 'Please add at least one photo, recording or story before submitting.');
@@ -406,11 +420,12 @@ export async function submitOrder(who, { orderId, acceptedTerms, termsLink } = {
         'Branch: ' + (branch ? branch.title : '–'),
         'Staff member: ' + (staff ? staff.title + ' <' + staff.email + '>' : '–'),
         'Submitted by: ' + who.staff.title + ' <' + who.staff.email + '> on ' + nowIso(),
+        'Book: ' + bookText(order),
         'Delivery address: ' + deliveryText(order, home),
         'Content: ' + order.contentSummary,
         'Cover photo: ' + (order.coverPhoto || '–'),
         'Cover wording: ' + (order.coverWording || '–'),
-        'Font: ' + (order.font || '–'),
+        'Font: ' + fontText(order),
         'Comments: ' + (order.comments || '–'),
         'Order terms accepted: ' + nowIso() + ' (' + order.termsLink + ')'
     ].join('\n') + '\n';
@@ -439,6 +454,10 @@ async function emailVars(order, settings, known = {}) {
         staffName: staff ? staff.title : '',
         staffEmail: staff ? staff.email : '',
         deliveryAddress: deliveryText(order, home),
+        bookSize: order.bookSize || '',
+        copies: String(Number(order.copies) || 1),
+        book: bookText(order),
+        font: fontText(order),
         contentSummary: order.contentSummary || '',
         comments: order.comments || '–',
         dropboxLink: order.dropboxFolder || '',
@@ -458,8 +477,9 @@ function cleanFiles(list) {
         if (size > F_LIMITS.MAX_FILE_BYTES) fail('TOO_BIG', (f.name || 'This file') + ' is larger than 150 MB. Please shorten it, or contact Heyday and we\'ll help.');
         const name = String(f.name || 'file');
         const dot = name.lastIndexOf('.');
-        const ext = (dot > 0 ? name.slice(dot + 1) : '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) ||
-            (kind === 'video' ? 'mp4' : kind === 'audio' ? 'm4a' : 'jpg');
+        const rawExt = (dot > 0 ? name.slice(dot + 1) : '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5);
+        if (KINDS[kind].exts && !KINDS[kind].exts.includes(rawExt)) fail('INVALID', (f.name || 'This file') + ': stories can be uploaded as Word (.doc, .docx) or PDF files.');
+        const ext = rawExt || (kind === 'video' ? 'mp4' : kind === 'audio' ? 'm4a' : 'jpg');
         const base = dropbox.safeName(dot > 0 ? name.slice(0, dot) : name, 50);
         const d = Number(f.duration);
         return { kind, size, ext, base, originalName: clean(name, 200), durationSec: Number.isFinite(d) && d > 0 ? Math.round(d) : 0 };
@@ -473,6 +493,22 @@ async function assertDropbox() {
     }
 }
 
+// Stops an order going over the client's limits (240 photos, 20 videos and recordings together).
+// adding = { kind: number of new files }. Files that failed to upload don't count.
+async function assertLimits(orderId, adding) {
+    for (const group of FILE_LIMITS) {
+        const extra = group.kinds.reduce((sum, k) => sum + (adding[k] || 0), 0);
+        if (!extra) continue;
+        let used = 0;
+        for (const k of group.kinds) used += await wixData.query(C.FILES).eq('order', orderId).eq('kind', k).ne('state', 'failed').count(OPTS);
+        if (used + extra > group.max) {
+            const left = Math.max(0, group.max - used);
+            fail('LIMIT', 'A book can have up to ' + group.max + ' ' + group.label + '. ' +
+                (left ? 'This order has ' + used + ', so you can add ' + left + ' more.' : 'This order already has ' + used + '.'));
+        }
+    }
+}
+
 // Prepares up to UPLOAD_BATCH files: creates their rows and one-time Dropbox upload links.
 export async function prepareUploads(who, { orderId, files } = {}) {
     const order = await requireOrder(who, orderId);
@@ -480,10 +516,15 @@ export async function prepareUploads(who, { orderId, files } = {}) {
     const list = Array.isArray(files) ? files.slice(0, F_LIMITS.UPLOAD_BATCH) : [];
     if (!list.length) return { uploads: [] };
     const checked = cleanFiles(list);
+    const adding = {};
+    checked.forEach(f => { adding[f.kind] = (adding[f.kind] || 0) + 1; });
+    await assertLimits(order._id, adding);
     await assertDropbox();
     const seq = {};
-    for (const kind of Array.from(new Set(checked.map(f => f.kind)))) {
+    for (const kind of Object.keys(adding)) {
         seq[kind] = await wixData.query(C.FILES).eq('order', order._id).eq('kind', kind).count(OPTS);
+        // Typed stories and story documents share the Stories folder, so they share the numbering.
+        if (kind === 'story') seq[kind] += await wixData.query(C.STORIES).eq('order', order._id).count(OPTS);
     }
     const planned = checked.map(f => {
         seq[f.kind] += 1;
@@ -549,6 +590,7 @@ export async function retryUpload(who, fileId) {
     const { file, order } = await requireFile(who, fileId);
     assertDraft(order);
     if (file.state === 'saved') return { state: 'saved' };
+    if (file.state === 'failed') await assertLimits(order._id, { [file.kind]: 1 });
     await assertDropbox();
     const meta = await dropbox.getMetadata(file.dropboxPath).catch(() => null);
     if (meta && meta['.tag'] === 'file') {
@@ -601,7 +643,8 @@ export async function addStory(who, { orderId, title, text } = {}) {
     const body = clean(text, F_LIMITS.STORY_MAX_CHARS);
     if (!t || !body) fail('INVALID', 'Please add a title and the story.');
     await assertDropbox();
-    const n = (await wixData.query(C.STORIES).eq('order', order._id).count(OPTS)) + 1;
+    const n = (await wixData.query(C.STORIES).eq('order', order._id).count(OPTS)) +
+        (await wixData.query(C.FILES).eq('order', order._id).eq('kind', 'story').count(OPTS)) + 1;
     const path = order.dropboxPath + '/' + STORIES_FOLDER + '/' + pad(n, 3) + '_' + dropbox.safeName(t, 40) + '.txt';
     await dropbox.uploadText(path, t + '\n\n' + body + '\n');
     const story = await wixData.insert(C.STORIES, { title: t, order: order._id, text: body, dropboxPath: path }, OPTS);
@@ -674,7 +717,8 @@ export async function getOrder(who, orderId) {
         useRegistered: order.usesRegisteredAddress !== false,
         deliveryAddress: order.usesRegisteredAddress !== false ? '' : (order.deliveryAddress || ''),
         deliveryText: deliveryText(order, who.home),
-        coverFileId: order.coverFileId || '', coverWording: order.coverWording || '', font: order.font || FONTS[0], comments: order.comments || '',
+        bookSize: order.bookSize || '', copies: Number(order.copies) || 1,
+        coverFileId: order.coverFileId || '', coverWording: order.coverWording || '', font: order.font || '', comments: order.comments || '',
         termsAcceptedDate: order.termsAcceptedDate || null,
         files: files.map(fileOut),
         stories: stories.map(s => ({ id: s._id, title: s.title, text: s.text })),
@@ -907,7 +951,9 @@ export async function getPortalState() {
         staff: staff.map(staffOut).sort((a, b) => a.name.localeCompare(b.name)),
         fonts: FONTS,
         stages: STAGES.filter(s => s.key !== STAGE.DRAFT).map(s => ({ key: s.key, title: s.title })),
-        limits: { maxFileBytes: F_LIMITS.MAX_FILE_BYTES, uploadBatch: F_LIMITS.UPLOAD_BATCH },
+        bookName: BOOK_NAME,
+        bookSizes: BOOK_SIZES,
+        limits: { maxFileBytes: F_LIMITS.MAX_FILE_BYTES, uploadBatch: F_LIMITS.UPLOAD_BATCH, maxCopies: F_LIMITS.MAX_COPIES, files: FILE_LIMITS },
         orders: who.state === 'ok' ? await listOrders(who) : []
     };
 }

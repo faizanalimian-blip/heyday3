@@ -44,21 +44,35 @@ export const F_LIMITS = {
     UPLOAD_CONCURRENCY: 5,
     STORY_MAX_CHARS: 50000,
     NOTE_MAX_CHARS: 1000,
+    MAX_COPIES: 20,
     PROOF_SYNC_DELAY_MS: 2 * 60 * 1000 // the hourly job / portal only process proofs the CMS hook missed
 };
 
-// File kinds and their Dropbox folders. Stories are typed (FuneralStories), not uploaded.
+// Most files of these kinds one order can have (client, 16 Dec 2026).
+export const FILE_LIMITS = [
+    { kinds: ['photo'], max: 240, label: 'photos' },
+    { kinds: ['video', 'audio'], max: 20, label: 'videos and recordings' }
+];
+
+// File kinds and their Dropbox folders. Stories can be typed (FuneralStories) or uploaded as
+// Word / PDF documents (kind "story", only these extensions).
 export const KINDS = {
     photo: { folder: 'Photos', label: 'Photos' },
     video: { folder: 'Videos', label: 'Videos' },
     audio: { folder: 'Audio', label: 'Voice recordings & audio' },
+    story: { folder: 'Stories', label: 'Story documents', exts: ['doc', 'docx', 'pdf'] },
     artefact: { folder: 'Artefacts', label: 'Artefacts & memorabilia' }
 };
 export const STORIES_FOLDER = 'Stories';
 export const PROOFS_FOLDER = 'Proofs';
 export const ROOT_FOLDER = '/Funeral Homes';
 
-export const FONTS = ['Cormorant Garamond', 'DM Sans'];
+// The client's font list (16 Dec 2026). Optional: empty means Heyday chooses.
+export const FONTS = ['Glory', 'Josefin Slab', 'Noto Serif Display', 'Nunito', 'Petit Formal Script', 'Playfair', 'Poppins', 'Quicksand', 'Sulphur Point'];
+
+// One package, the "Remembrance Book", in two sizes.
+export const BOOK_NAME = 'Remembrance Book';
+export const BOOK_SIZES = ['A5', 'A4'];
 
 // Keys in the existing HeydaySettings collection (key / value rows). Defaults are added by the
 // "Set up funeral portal" button on the Heyday admin page when a key is missing.
@@ -134,7 +148,8 @@ export const SCHEMAS = [
     { id: F_COLLECTIONS.ORDERS, name: 'Funeral Orders', fields: [
         T('title', 'Order (auto)'), R('stage', 'Stage', F_COLLECTIONS.STAGES), T('personName', 'Person in the book'),
         R('home', 'Funeral home', F_COLLECTIONS.HOMES), R('branch', 'Branch', F_COLLECTIONS.BRANCHES),
-        R('staff', 'Staff member', F_COLLECTIONS.STAFF), T('deliveryAddress', 'Delivery address'),
+        R('staff', 'Staff member', F_COLLECTIONS.STAFF), T('bookSize', 'Book size (A5 / A4)'), N('copies', 'Number of copies'),
+        T('deliveryAddress', 'Delivery address'),
         T('dropboxFolder', 'Dropbox folder'), T('contentSummary', 'Content'), T('coverPhoto', 'Cover photo'),
         T('coverWording', 'Cover wording'), T('font', 'Font'), T('comments', 'Comments'),
         D('submittedDate', 'Submitted'), T('orderNumber', 'Order number (auto)'),

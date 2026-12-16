@@ -25,3 +25,10 @@ How it works:
 - Adding a row in `FuneralProofs` (order + PDF) sends a proof: version number, Dropbox copy, Ready for Review, e-mail 3.
 - The code's own writes use `suppressHooks`, so hooks only react to the team's CMS edits.
 - E-mail templates and IDs: `email-templates/funeral/README.md` (outside the repo).
+
+Client rules (16 Dec 2026), all in `config.js`:
+- One package, the "Remembrance Book", A5 or A4 (must be picked in step 1), 1–20 copies (`F_LIMITS.MAX_COPIES`).
+  No prices in the portal; Heyday invoices separately.
+- Up to 240 photos and up to 20 videos + voice recordings/audio together per order (`FILE_LIMITS`). Artefacts are not counted.
+- Stories can be typed or uploaded as Word (.doc, .docx) or PDF (kind `story`, saved in `Stories/`).
+- Fonts: the client's 9 fonts (`FONTS`). Optional; empty = Heyday chooses.
