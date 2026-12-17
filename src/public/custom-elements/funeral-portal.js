@@ -598,7 +598,7 @@ a{color:var(--btn)}
             const creating = this.view === 'wizard' && !(this.order && this.order.number);
             this.$app.innerHTML = '<div class="app"><aside class="side">' +
                 '<div class="logo">heyday<small>Funeral home portal</small></div>' +
-                '<div class="home"><div class="ini">' + esc((d.home.name || 'H')[0]) + '</div><div><b>' + esc(d.home.name) + '</b><span>' + (d.branches.length ? d.branches.length + ' branches' : 'Funeral home') + '</span></div></div>' +
+                '<div class="home"><div class="ini">' + esc((d.home.name || 'H')[0]) + '</div><div><b>' + esc(d.home.name) + '</b><span>' + (d.branches.length ? d.branches.length + (d.branches.length === 1 ? ' branch' : ' branches') : 'Funeral home') + '</span></div></div>' +
                 '<nav class="nav">' +
                 '<button class="' + (!creating ? 'on' : '') + '" data-act="list">' + ic('orders') + 'Book Orders</button>' +
                 '<button class="' + (creating ? 'on' : '') + '" data-act="new">' + ic('plus') + 'Create New Order</button>' +
