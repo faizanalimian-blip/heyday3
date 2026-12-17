@@ -1344,6 +1344,7 @@ a{color:var(--btn)}
             const notes = action === 'changes' ? (this.root.querySelector('#chg') || {}).value || '' : '';
             const errEl = this.root.querySelector(action === 'changes' ? '#chgerr' : '#aperr');
             if (action === 'changes' && !notes.trim()) { errEl.textContent = 'Please type what you\'d like changed, then press Request Changes.'; return; }
+            if (errEl) errEl.textContent = '';
             const buttons = Array.from(this.root.querySelectorAll('#vbar button, .modal button'));
             buttons.forEach(b => { b.disabled = true; });
             const r = await this.call('respondToProof', { proofId: v.proofId, action, notes });
