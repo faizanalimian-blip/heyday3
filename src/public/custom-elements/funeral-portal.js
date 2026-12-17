@@ -406,6 +406,10 @@ a{color:var(--btn)}
 .modal{background:var(--card);border-radius:16px;max-width:480px;width:100%;padding:32px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 .modal h2{font-size:32px;margin-bottom:10px}
 .modal p{color:var(--muted);margin:0 0 22px}
+.modal.ask{max-width:440px}
+.modal.ask h2{font-size:28px}
+.btn.danger{background:var(--danger);border-color:var(--danger)}
+.btn.danger:hover{background:#8c3d34}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#2f3329;color:#ecebe3;border-radius:10px;padding:12px 18px;font-size:13.5px;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:92vw}
 .toast.show{opacity:1;transform:translateX(-50%)}
 @media (max-width:1180px){
@@ -1196,7 +1200,28 @@ a{color:var(--btn)}
 
         // ---------- proof review page ----------
 
-        closeLayer() { this.$layer.innerHTML = ''; }
+        closeLayer() {
+            this.$layer.innerHTML = '';
+            if (this.askDone) { const done = this.askDone; this.askDone = null; done(false); }
+        }
+
+        // In-portal yes/no box (instead of the browser's own pop-up). Resolves true / false.
+        ask(title, text, okLabel, danger) {
+            this.closeLayer();
+            this.$layer.innerHTML = '<div class="layer" data-ask-bg><div class="modal ask" role="alertdialog" aria-modal="true" aria-label="' + esc(title) + '"><h2>' + esc(title) + '</h2>' +
+                '<p>' + esc(text) + '</p><div class="row"><button class="btn' + (danger ? ' danger' : '') + '" data-act="askYes">' + esc(okLabel) + '</button>' +
+                '<button class="btn ghost" data-act="askNo">Cancel</button></div></div></div>';
+            const cancel = this.$layer.querySelector('[data-act="askNo"]');
+            if (cancel) cancel.focus();
+            return new Promise(resolve => { this.askDone = resolve; });
+        }
+
+        answerAsk(yes) {
+            const done = this.askDone;
+            this.askDone = null;
+            this.$layer.innerHTML = '';
+            if (done) done(yes);
+        }
 
         async openProof(proofId) {
             const o = this.order;
@@ -1347,6 +1372,7 @@ a{color:var(--btn)}
         busyUploads() { return this.uploads.some(u => busyStates.includes(u.status)); }
 
         async onClick(e) {
+            if (this.askDone && e.target.hasAttribute && e.target.hasAttribute('data-ask-bg')) return this.answerAsk(false);
             const el = e.target.closest('[data-act]');
             if (!el) return;
             const a = el.dataset.act;
@@ -1365,7 +1391,7 @@ a{color:var(--btn)}
                     break;
                 }
                 case 'list':
-                    if (this.busyUploads() && !window.confirm('Uploads are still in progress. Leave this page?')) return;
+                    if (this.busyUploads() && !(await this.ask('Leave this page?', 'Some files are still uploading. If you leave now, they may not finish.', 'Leave page', false))) return;
                     if (this.view === 'wizard' && this.step === 2) await this.flushNotes();
                     this.view = 'list'; this.order = null; this.uploads = []; this.viewer = null;
                     this.render();
@@ -1404,7 +1430,7 @@ a{color:var(--btn)}
                 case 'otab': this.kindTab = el.dataset.k; this.render(); break;
                 case 'tab': this.orderTab = el.dataset.t; this.render(); break;
                 case 'deleteDraft': {
-                    if (!window.confirm('Delete this draft and everything uploaded to it? This can\'t be undone.')) return;
+                    if (!(await this.ask('Delete this draft?', 'This deletes the draft and everything uploaded to it. This can\'t be undone.', 'Delete draft', true))) return;
                     const r = await this.call('deleteDraft', this.order.id);
                     if (!r.ok) return this.toast(r.message);
                     this.toast('Draft deleted');
@@ -1414,7 +1440,7 @@ a{color:var(--btn)}
                     break;
                 }
                 case 'delFile': {
-                    if (!window.confirm('Remove this file?')) return;
+                    if (!(await this.ask('Remove this file?', 'The file will be removed from this order.', 'Remove', true))) return;
                     el.disabled = true;
                     const r = await this.call('removeFile', el.dataset.f);
                     if (!r.ok) { el.disabled = false; return this.toast(r.message); }
@@ -1437,7 +1463,7 @@ a{color:var(--btn)}
                     break;
                 }
                 case 'delStory': {
-                    if (!window.confirm('Remove this story?')) return;
+                    if (!(await this.ask('Remove this story?', 'The story will be removed from this order.', 'Remove', true))) return;
                     const r = await this.call('removeStory', el.dataset.id);
                     if (!r.ok) return this.toast(r.message);
                     this.order.stories = this.order.stories.filter(s => s.id !== el.dataset.id);
@@ -1479,6 +1505,8 @@ a{color:var(--btn)}
                 case 'proof': this.openProof(el.dataset.p); break;
                 case 'backOrder': this.viewer = null; this.closeLayer(); this.view = 'order'; this.render(); this.scrollTop(); break;
                 case 'closeLayer': this.closeLayer(); break;
+                case 'askYes': this.answerAsk(true); break;
+                case 'askNo': this.answerAsk(false); break;
                 case 'zoom':
                 case 'fit': {
                     const v = this.viewer;
