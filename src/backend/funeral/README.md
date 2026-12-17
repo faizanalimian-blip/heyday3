@@ -23,6 +23,7 @@ How it works:
   picks it from a dropdown. The team may set Content Received, In Production and Completed / Dispatched
   (only after approval). Anything else is put back by the code.
 - Adding a row in `FuneralProofs` (order + PDF) sends a proof: version number, Dropbox copy, Ready for Review, e-mail 3.
+  Only PDF files are sent; any other file leaves the row as "Not sent: please upload a PDF file" until a PDF is put in.
 - The code's own writes use `suppressHooks`, so hooks only react to the team's CMS edits.
 - E-mail templates and IDs: `email-templates/funeral/README.md` (outside the repo).
 

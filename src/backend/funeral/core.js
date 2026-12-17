@@ -795,6 +795,13 @@ export async function processProof(proof, settingsIn) {
     const settings = settingsIn || await getSettings();
     const order = await wixData.get(C.ORDERS, orderId, OPTS);
     if (!order) return proof;
+    if (!isPdfFile(proof.pdf)) {
+        // Not processed, so swapping in a PDF on the same row sends it.
+        if (proof.status === NOT_PDF) return proof;
+        proof.status = NOT_PDF;
+        proof.title = (order.orderNumber || '') + ' – not sent (not a PDF)';
+        return wixData.update(C.PROOFS, proof, OPTS);
+    }
     const problem = proofProblem(order);
     if (problem) {
         proof.processed = true;
@@ -826,6 +833,14 @@ export async function processProof(proof, settingsIn) {
 
 export async function getOrderRow(orderId) {
     return orderId ? wixData.get(C.ORDERS, orderId, OPTS).catch(() => null) : null;
+}
+
+const NOT_PDF = 'Not sent: please upload a PDF file';
+
+// Is this Wix file a PDF? (wix:document://v1/ugd/<id>.pdf/<name>.pdf)
+export function isPdfFile(fileUrl) {
+    const parts = String(fileUrl || '').split(/[?#]/)[0].split('/');
+    return parts.some(p => /\.pdf$/i.test(p));
 }
 
 // Why a proof can't be added to this order right now ('' = fine).
