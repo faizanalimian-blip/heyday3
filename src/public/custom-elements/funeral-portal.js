@@ -559,10 +559,6 @@ a{color:var(--btn)}
                 return this.centerCard('<h2>No access</h2><p class="sub">This account (' + esc(d.member.email) + ') isn\'t set up for the Heyday funeral home portal. ' +
                     'Please log in with the e-mail Heyday added for you, or contact ' + support + '.</p><button class="btn ghost" data-act="logout">Log out</button>');
             }
-            if (d.state === 'verify') {
-                return this.centerCard('<h2>Please confirm your e-mail</h2><p class="sub">Before you can use the portal, please confirm your e-mail address (' + esc(d.member.email) + ') using the link or code Wix sent you, then log in again. ' +
-                    'Can\'t find it? Contact ' + support + '.</p><div class="row"><button class="btn" data-act="reload">I\'ve confirmed it</button><button class="btn ghost" data-act="logout">Log out</button></div>');
-            }
             if (d.state === 'terms') return this.renderTerms();
             if (this.openOrderId) {
                 const id = this.openOrderId;

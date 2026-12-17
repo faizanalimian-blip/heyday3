@@ -16,8 +16,8 @@ Page: `Funeral Portal` (`/funeral-portal`), element `#funeralPortal`, tag `funer
 controller `public/funeral/funeral-controller.js`.
 
 How it works:
-- Staff log in with a normal Wix login. Access = an active `FuneralStaff` row with the same e-mail, an active home,
-  a verified Wix e-mail (switch off with `FUNERAL_REQUIRE_VERIFIED_EMAIL` = `no`) and accepted sign-up terms.
+- Staff log in with a normal Wix login. Access = an active `FuneralStaff` row with the same e-mail, an active home
+  and accepted sign-up terms. There is no e-mail confirmation check (the site's sign-up doesn't confirm e-mails).
 - Every web method checks the order belongs to the caller's funeral home.
 - `FuneralOrders.stage` is a reference to `FuneralStages` (fixed row IDs such as `in-production`), so the team
   picks it from a dropdown. The team may set Content Received, In Production and Completed / Dispatched

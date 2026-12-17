@@ -150,7 +150,6 @@ async function getMember() {
     return {
         id: member._id,
         email: lower(member.loginEmail),
-        verified: member.loginEmailVerified !== false,
         firstName: (member.contactDetails && member.contactDetails.firstName) || ''
     };
 }
@@ -165,16 +164,14 @@ async function findStaffByEmail(email) {
     return same.find(s => s.active !== false) || same[0] || null;
 }
 
-// Who is calling? { state } is 'ok', 'no-access', 'verify' or 'terms'.
+// Who is calling? { state } is 'ok', 'no-access' or 'terms'.
+// No e-mail confirmation check: the site's Wix sign-up doesn't confirm e-mails (removed 17 Dec 2026).
 export async function whoAmI() {
     const member = await getMember();
     const settings = await getSettings();
     const staff = await findStaffByEmail(member.email);
     const home = staff && refId(staff.home) ? await wixData.get(C.HOMES, refId(staff.home), OPTS) : null;
     if (!staff || staff.active === false || !home || home.active === false) return { state: 'no-access', member, settings };
-    if (lower(settings[F_SETTINGS.REQUIRE_VERIFIED_EMAIL] || 'yes') !== 'no' && !member.verified) {
-        return { state: 'verify', member, staff, home, settings };
-    }
     if (staff.memberId !== member.id) {
         staff.memberId = member.id;
         await wixData.update(C.STAFF, staff, OPTS);
@@ -187,14 +184,13 @@ export async function whoAmI() {
 export async function requireStaff() {
     const who = await whoAmI();
     if (who.state === 'no-access') fail('NO_ACCESS', 'This account doesn\'t have access to the Heyday funeral home portal.');
-    if (who.state === 'verify') fail('VERIFY', 'Please confirm your e-mail address first.');
     if (who.state === 'terms') fail('TERMS', 'Please accept the sign-up terms first.');
     return who;
 }
 
 export async function acceptSignupTerms({ accepted, link } = {}) {
     const who = await whoAmI();
-    if (who.state === 'no-access' || who.state === 'verify') return requireStaff();
+    if (who.state === 'no-access') return requireStaff();
     if (accepted !== true) fail('TERMS', 'Please tick the box to accept the sign-up terms.');
     if (!who.staff.termsAcceptedDate) {
         who.staff.termsAcceptedDate = new Date();
@@ -940,7 +936,7 @@ export async function getPortalState() {
         orderTermsUrl: settings[F_SETTINGS.ORDER_TERMS_URL] || '',
         member: { email: who.member.email }
     };
-    if (who.state === 'no-access' || who.state === 'verify') return base;
+    if (who.state === 'no-access') return base;
     const branches = await listBranches(who.home._id);
     const staff = (await findAll(wixData.query(C.STAFF).eq('home', who.home._id))).filter(s => s.active !== false);
     return {
