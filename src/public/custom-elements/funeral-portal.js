@@ -295,8 +295,9 @@ a{color:var(--btn)}
 .proofcta>div{flex:1;min-width:220px}.proofcta .btn{margin-left:auto}
 .leaf{color:#8a9478}
 /* tabs */
-.tabs{display:flex;gap:34px;border-bottom:1px solid var(--line);margin:0 0 34px;overflow-x:auto}
-.tabs button{border:0;background:none;padding:0 0 16px;font-size:14px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;display:inline-flex;gap:8px;align-items:center}
+.tabs{display:flex;gap:34px;box-shadow:inset 0 -1px 0 var(--line);margin:0 0 34px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{border:0;background:none;padding:0 0 16px;font-size:14px;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap;display:inline-flex;gap:8px;align-items:center}
 .tabs button.on{color:var(--btn);border-bottom-color:var(--btn)}
 .ktabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px}
 .ktabs button{border:1px solid transparent;background:none;border-radius:8px;padding:10px 12px;font-size:13.5px;color:var(--muted);display:inline-flex;gap:8px;align-items:center}
