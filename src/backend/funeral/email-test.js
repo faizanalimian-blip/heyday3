@@ -75,7 +75,9 @@ export async function testChangesReceived() {
 }
 
 // Sends one e-mail. Change the ID to test a different one.
-export async function sendTestEmail(emailId = 'funeral_approved') {
+// The Run button passes null when the box is left empty, so fall back to the first e-mail.
+export async function sendTestEmail(emailId) {
+    emailId = (typeof emailId === 'string' && emailId.trim()) ? emailId.trim() : 'funeral_approved';
     try {
         await triggeredEmails.emailContact(emailId, await testContactId(), { variables: SAMPLE });
         return 'Sent ' + emailId + ' to ' + TEST_TO;
