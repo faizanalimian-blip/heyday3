@@ -65,8 +65,17 @@ async function testContactId() {
     return created._id;
 }
 
+// One button each, no typing needed.
+export async function testApproved() {
+    return sendTestEmail('funeral_approved');
+}
+
+export async function testChangesReceived() {
+    return sendTestEmail('funeral_changes_received');
+}
+
 // Sends one e-mail. Change the ID to test a different one.
-export async function sendTestEmail(emailId = 'funeral_order_unlocked') {
+export async function sendTestEmail(emailId = 'funeral_approved') {
     try {
         await triggeredEmails.emailContact(emailId, await testContactId(), { variables: SAMPLE });
         return 'Sent ' + emailId + ' to ' + TEST_TO;
