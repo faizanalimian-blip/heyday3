@@ -69,6 +69,10 @@ export const STORIES_FOLDER = 'Stories';
 export const PROOFS_FOLDER = 'Proofs';
 // Files removed from an unlocked (already submitted) order are moved here, not deleted.
 export const REMOVED_FOLDER = 'Removed';
+
+// Written in the order's 'Cover photo' field when staff untick the cover on purpose, so the
+// first photo is not picked again for them.
+export const NO_COVER = 'No cover photo (chosen by the funeral home)';
 export const ROOT_FOLDER = '/Funeral Homes';
 
 // The client's font list (16 Dec 2026). Optional: empty means Heyday chooses.

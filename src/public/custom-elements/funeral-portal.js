@@ -1102,9 +1102,11 @@ a{color:var(--btn)}
         step3Html() {
             const o = this.order, d = this.d;
             const photos = o.files.filter(f => f.kind === 'photo');
+            // The first photo is the cover by default, unless staff unticked it on purpose.
+            if (photos.length && !o.coverNone && !photos.some(p => p.id === o.coverFileId)) o.coverFileId = photos[0].id;
             const font = o.font || '';
             return '<div class="card"><h2>Book preferences</h2><p class="lede" style="margin-bottom:30px">You can leave anything you\'re unsure about. Heyday will be in touch.</p>' +
-                '<div class="field"><span class="lbl">Cover photograph</span><span class="hint">Choose one of the photos you uploaded.</span>' +
+                '<div class="field"><span class="lbl">Cover photograph</span><span class="hint">We\'ve chosen your first photo. Tap another photo to change it, or tap the ticked photo to have no cover photo.</span>' +
                 (photos.length ? '<div class="covers">' + photos.map(p => '<button class="cover ' + (o.coverFileId === p.id ? 'on' : '') + '" data-act="cover" data-f="' + esc(p.id) + '"><div class="ph" style="' + (p.thumb ? 'background-image:url(' + p.thumb + ')' : '') + '">' + (p.thumb ? '' : ic('image', 26)) + '</div><small>' + esc(p.name) + '</small></button>').join('') + '</div>'
                     : '<div class="info">' + ic('image', 18) + 'No photos yet. Go back to step 2 to add some.</div>') + '</div>' +
                 '<div class="field"><label for="w_wording">Cover wording</label><textarea id="w_wording" rows="2" maxlength="300" placeholder="e.g. Margaret Smith&#10;A life beautifully remembered">' + esc(o.coverWording) + '</textarea></div>' +
@@ -1120,7 +1122,7 @@ a{color:var(--btn)}
             const $ = s => this.root.querySelector(s);
             if (!$('#w_wording')) return true;
             const r = await this.call('savePreferences', {
-                orderId: this.order.id, coverFileId: this.order.coverFileId || '', wording: $('#w_wording').value, font: $('#w_font').value, comments: $('#w_comments').value
+                orderId: this.order.id, coverFileId: this.order.coverFileId || '', noCover: !this.order.coverFileId && this.order.coverNone === true, wording: $('#w_wording').value, font: $('#w_font').value, comments: $('#w_comments').value
             });
             if (!r.ok) { const e = $('#w3err'); if (e) e.textContent = r.message; return false; }
             this.order = r.data;
@@ -1554,6 +1556,7 @@ a{color:var(--btn)}
                 }
                 case 'cover': {
                     this.order.coverFileId = this.order.coverFileId === el.dataset.f ? '' : el.dataset.f;
+                    this.order.coverNone = !this.order.coverFileId;
                     this.root.querySelectorAll('.cover').forEach(c => c.classList.toggle('on', c.dataset.f === this.order.coverFileId));
                     break;
                 }

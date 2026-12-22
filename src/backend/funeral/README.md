@@ -35,6 +35,8 @@ Client rules (16 Dec 2026), all in `config.js`:
   `FUNERAL_AUDIO_COUNTS_IN_LIMIT` ("no" = the limit counts videos only). Missing or invalid = 240 / 20 / yes.
 - Stories can be typed or uploaded as Word (.doc, .docx) or PDF (kind `story`, saved in `Stories/`).
 - Fonts: the client's 9 fonts (`FONTS`). Optional; empty = Heyday chooses.
+- Cover (22 Dec): drafts get the first photo as the cover (`defaultCover`) until staff pick another or untick it.
+  Unticking on purpose saves `coverPhoto = NO_COVER`, so no photo is picked again.
 
 Client rules (21–22 Dec 2026):
 - Large files by link: staff paste share links (http/https only, max 50 per order) with an optional note in step 2

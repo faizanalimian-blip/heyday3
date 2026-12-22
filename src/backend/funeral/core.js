@@ -11,7 +11,7 @@ import { elevate } from 'wix-auth';
 import * as dropbox from 'backend/heyday/dropbox';
 import {
     F_COLLECTIONS as C, STAGES, STAGE, stageTitle, F_LIMITS, KINDS, STORIES_FOLDER, PROOFS_FOLDER, ROOT_FOLDER,
-    REMOVED_FOLDER, FONTS, F_SETTINGS, F_EMAILS, LIMIT_DEFAULTS, BOOK_NAME, BOOK_SIZES
+    REMOVED_FOLDER, NO_COVER, FONTS, F_SETTINGS, F_EMAILS, LIMIT_DEFAULTS, BOOK_NAME, BOOK_SIZES
 } from './config';
 
 const OPTS = { suppressAuth: true, suppressHooks: true };
@@ -366,7 +366,7 @@ async function countContent(orderId) {
     return files + stories;
 }
 
-export async function savePreferences(who, { orderId, coverFileId, wording, font, comments } = {}) {
+export async function savePreferences(who, { orderId, coverFileId, noCover, wording, font, comments } = {}) {
     const order = await requireOrder(who, orderId);
     assertDraft(order);
     if (coverFileId) {
@@ -376,7 +376,7 @@ export async function savePreferences(who, { orderId, coverFileId, wording, font
         order.coverPhoto = f.title;
     } else {
         order.coverFileId = '';
-        order.coverPhoto = '';
+        order.coverPhoto = noCover === true ? NO_COVER : '';
     }
     order.coverWording = clean(wording, 300);
     order.font = FONTS.includes(font) ? font : '';
@@ -706,9 +706,22 @@ async function requireFile(who, fileId) {
 }
 
 // The browser says which uploads finished; Dropbox is checked before a file counts as saved.
+// Drafts: the first photo (in the order shown) is the cover until staff pick another one or
+// untick it (NO_COVER). Runs after photos are saved and after the cover photo is removed.
+async function defaultCover(orderId) {
+    const order = await wixData.get(C.ORDERS, orderId, OPTS);
+    if (!order || order.stage !== STAGE.DRAFT || order.coverFileId || order.coverPhoto === NO_COVER) return;
+    const photos = (await findAll(wixData.query(C.FILES).eq('order', orderId).eq('kind', 'photo').eq('state', 'saved'))).sort(byName);
+    if (!photos.length) return;
+    order.coverFileId = photos[0]._id;
+    order.coverPhoto = photos[0].title;
+    await wixData.update(C.ORDERS, order, OPTS);
+}
+
 export async function confirmUploads(who, items, visit) {
     const list = Array.isArray(items) ? items.slice(0, F_LIMITS.UPLOAD_BATCH) : [];
     const changed = new Set();
+    const drafts = new Set();
     const results = await mapLimit(list, F_LIMITS.UPLOAD_CONCURRENCY, async (it) => {
         try {
             const { file, order } = await requireFile(who, it && it.fileId);
@@ -725,12 +738,14 @@ export async function confirmUploads(who, items, visit) {
                 if (saved && typeof it.thumb === 'string' && it.thumb.startsWith('data:image/') && it.thumb.length < 80000) file.thumb = it.thumb;
                 await wixData.update(C.FILES, file, OPTS);
                 if (saved && order.stage !== STAGE.DRAFT) changed.add(order._id);
+                if (saved && order.stage === STAGE.DRAFT && file.kind === 'photo') drafts.add(order._id);
             }
             return { fileId: file._id, state: file.state };
         } catch (e) {
             return { fileId: it && it.fileId, state: 'error' };
         }
     });
+    for (const id of drafts) await defaultCover(id);
     for (const id of changed) await afterContentChange(who, id, visit);
     return { results };
 }
@@ -746,6 +761,7 @@ export async function retryUpload(who, fileId, visit) {
         file.state = 'saved';
         await wixData.update(C.FILES, file, OPTS);
         if (order.stage !== STAGE.DRAFT) await afterContentChange(who, order._id, visit);
+        else if (file.kind === 'photo') await defaultCover(order._id);
         return { state: 'saved' };
     }
     file.state = 'pending';
@@ -782,6 +798,7 @@ export async function removeFile(who, fileId, visit) {
             order.coverFileId = '';
             order.coverPhoto = '';
             await wixData.update(C.ORDERS, order, OPTS);
+            await defaultCover(order._id);
         }
         await writeNotes(order);
     } else if (file.state === 'saved') {
@@ -929,7 +946,7 @@ export async function getOrder(who, orderId) {
         deliveryAddress: order.usesRegisteredAddress !== false ? '' : (order.deliveryAddress || ''),
         deliveryText: deliveryText(order, who.home),
         bookSize: order.bookSize || '', copies: Number(order.copies) || 1,
-        coverFileId: order.coverFileId || '', coverWording: order.coverWording || '', font: order.font || '', comments: order.comments || '',
+        coverFileId: order.coverFileId || '', coverNone: !order.coverFileId && order.coverPhoto === NO_COVER, coverWording: order.coverWording || '', font: order.font || '', comments: order.comments || '',
         termsAcceptedDate: order.termsAcceptedDate || null,
         files: files.map(fileOut),
         stories: stories.map(s => ({ id: s._id, title: s.title, text: s.text })),
