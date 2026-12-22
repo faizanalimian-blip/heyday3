@@ -27,12 +27,14 @@ export const savePreferences = webMethod(Permissions.SiteMember, async (...args)
 export const deleteDraft = webMethod(Permissions.SiteMember, async (...args) => run(asStaff((who, id) => core.deleteDraft(who, id)), args));
 export const submitOrder = webMethod(Permissions.SiteMember, async (...args) => run(asStaff((who, p) => core.submitOrder(who, p)), args));
 export const prepareUploads = webMethod(Permissions.SiteMember, async (...args) => run(asStaff((who, p) => core.prepareUploads(who, p)), args));
-export const confirmUploads = webMethod(Permissions.SiteMember, async (...args) => run(asStaff((who, items) => core.confirmUploads(who, items)), args));
-export const retryUpload = webMethod(Permissions.SiteMember, async (...args) => run(asStaff((who, id) => core.retryUpload(who, id)), args));
-export const removeFile = webMethod(Permissions.SiteMember, async (...args) => run(asStaff((who, id) => core.removeFile(who, id)), args));
+export const confirmUploads = webMethod(Permissions.SiteMember, async (...args) => run(asStaff((who, items, visit) => core.confirmUploads(who, items, visit)), args));
+export const retryUpload = webMethod(Permissions.SiteMember, async (...args) => run(asStaff((who, id, visit) => core.retryUpload(who, id, visit)), args));
+export const removeFile = webMethod(Permissions.SiteMember, async (...args) => run(asStaff((who, id, visit) => core.removeFile(who, id, visit)), args));
 export const setFileNote = webMethod(Permissions.SiteMember, async (...args) => run(asStaff((who, p) => core.setFileNote(who, p)), args));
 export const getFileLink = webMethod(Permissions.SiteMember, async (...args) => run(asStaff((who, id) => core.getFileLink(who, id)), args));
 export const addStory = webMethod(Permissions.SiteMember, async (...args) => run(asStaff((who, p) => core.addStory(who, p)), args));
-export const removeStory = webMethod(Permissions.SiteMember, async (...args) => run(asStaff((who, id) => core.removeStory(who, id)), args));
+export const removeStory = webMethod(Permissions.SiteMember, async (...args) => run(asStaff((who, id, visit) => core.removeStory(who, id, visit)), args));
+export const addLink = webMethod(Permissions.SiteMember, async (...args) => run(asStaff((who, p) => core.addLink(who, p)), args));
+export const removeLink = webMethod(Permissions.SiteMember, async (...args) => run(asStaff((who, id, visit) => core.removeLink(who, id, visit)), args));
 export const getProofLink = webMethod(Permissions.SiteMember, async (...args) => run(asStaff((who, id) => core.getProofLink(who, id)), args));
 export const respondToProof = webMethod(Permissions.SiteMember, async (...args) => run(asStaff((who, p) => core.respondToProof(who, p)), args));

@@ -10,7 +10,7 @@ Separate from the kids' portal (`backend/heyday/`). Shares only `HeydaySettings`
 | `setup.js` | Creates the Funeral* collections (admin-only), stage rows and settings. Run from the "Funeral portal setup" card on the Heyday admin page |
 | `jobs.js` | Hourly safety net (`jobs.config`): missed welcome e-mails, stage checks, proofs |
 | `../funeral-portal.web.js` | Web methods used by `<funeral-portal>` |
-| `../data.js` | CMS hooks: welcome e-mail, stage checks, proof processing |
+| `../data.js` | CMS hooks: welcome e-mail, stage checks, "Unlocked" box, proof processing |
 
 Page: `Funeral Portal` (`/funeral-portal`), element `#funeralPortal`, tag `funeral-portal`,
 controller `public/funeral/funeral-controller.js`.
@@ -30,6 +30,23 @@ How it works:
 Client rules (16 Dec 2026), all in `config.js`:
 - One package, the "Remembrance Book", A5 or A4 (must be picked in step 1), 1–20 copies (`F_LIMITS.MAX_COPIES`).
   No prices in the portal; Heyday invoices separately.
-- Up to 240 photos and up to 20 videos + voice recordings/audio together per order (`FILE_LIMITS`). Artefacts are not counted.
+- Up to 240 photos and up to 20 videos + voice recordings/audio together per order. Artefacts and story documents
+  are not counted. The team can change these in Heyday Settings: `FUNERAL_MAX_PHOTOS`, `FUNERAL_MAX_VIDEOS_AND_AUDIO`,
+  `FUNERAL_AUDIO_COUNTS_IN_LIMIT` ("no" = the limit counts videos only). Missing or invalid = 240 / 20 / yes.
 - Stories can be typed or uploaded as Word (.doc, .docx) or PDF (kind `story`, saved in `Stories/`).
 - Fonts: the client's 9 fonts (`FONTS`). Optional; empty = Heyday chooses.
+
+Client rules (21–22 Dec 2026):
+- Large files by link: staff paste share links (http/https only, max 50 per order) with an optional note in step 2
+  (`FuneralLinks`). Shown as plain links, never embedded. Also in the order's `largeFileLinks` field, the team
+  e-mail and "Order details.txt". An order can be submitted with only a link.
+- Unlocking: the team ticks `FuneralOrders.unlocked`. The funeral home can then add/remove files, notes, stories and
+  links (not the order details or preferences). The stage doesn't change. Checked on the server (`assertContentOpen`).
+  - Each unlock sends e-mail 12 to the staff member on the order; unticking locks it again (logged in `stageLog`).
+  - Content changes while unlocked update the CMS row, "Order details.txt" and "Notes.txt", and send e-mail 10 to
+    the team once per portal visit (the portal sends a random visit ID).
+  - Removing a file or story from an unlocked order moves its Dropbox copy to `Removed/` (drafts: deleted).
+    The chosen cover photo can't be removed while unlocked.
+  - Approved books can't be unlocked (the box is unticked again); approving an unlocked order locks it.
+- Tracking: `trackingNumber` and `trackingLink` on the order (typed by the team). Shown on the order page and in
+  e-mail 6. Fill them in before setting Completed / Dispatched; added later they only show on the order page.

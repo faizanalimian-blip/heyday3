@@ -11,7 +11,7 @@ import { elevate } from 'wix-auth';
 import * as dropbox from 'backend/heyday/dropbox';
 import {
     F_COLLECTIONS as C, STAGES, STAGE, stageTitle, F_LIMITS, KINDS, STORIES_FOLDER, PROOFS_FOLDER, ROOT_FOLDER,
-    FONTS, F_SETTINGS, F_EMAILS, FILE_LIMITS, BOOK_NAME, BOOK_SIZES
+    REMOVED_FOLDER, FONTS, F_SETTINGS, F_EMAILS, LIMIT_DEFAULTS, BOOK_NAME, BOOK_SIZES
 } from './config';
 
 const OPTS = { suppressAuth: true, suppressHooks: true };
@@ -34,6 +34,20 @@ export const refId = v => (v && typeof v === 'object' ? v._id : v) || null;
 const pad = (n, len) => String(n).padStart(len, '0');
 const isEmail = v => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v || ''));
 const nowIso = () => new Date().toISOString();
+const isoOf = d => { const x = d ? new Date(d) : null; return x && !isNaN(x) ? x.toISOString() : '–'; };
+
+// A web link pasted in the portal or typed in the CMS. Only http:// and https:// links are kept;
+// "www.example.com/x" becomes "https://www.example.com/x". Returns '' when it isn't a usable link.
+export function cleanLink(value) {
+    let v = String(value == null ? '' : value).trim();
+    if (!v || v.length > F_LIMITS.LINK_MAX_CHARS || /\s/.test(v)) return '';
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(v)) v = 'https://' + v.replace(/^\/+/, '');
+    let u;
+    try { u = new URL(v); } catch (e) { return ''; }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    if (!u.hostname || !u.hostname.includes('.') || u.username || u.password) return '';
+    return u.href;
+}
 
 async function findAll(query) {
     let res = await query.limit(1000).find(OPTS);
@@ -228,8 +242,25 @@ async function requireOrder(who, orderId) {
     return order;
 }
 
+const LOCKED_MESSAGE = 'This order has been submitted, so its content can\'t be changed. Please contact Heyday if something needs to change.';
+
+// Order details, preferences, submitting and deleting: drafts only.
 function assertDraft(order) {
-    if (order.stage !== STAGE.DRAFT) fail('LOCKED', 'This order has been submitted, so its content can\'t be changed. Please contact Heyday if something needs to change.');
+    if (order.stage !== STAGE.DRAFT) fail('LOCKED', LOCKED_MESSAGE);
+}
+
+const isApproved = order => order.stage === STAGE.APPROVED || order.stage === STAGE.COMPLETED ||
+    (Array.isArray(order.reachedStages) && order.reachedStages.includes(STAGE.APPROVED));
+
+// A submitted order the Heyday team reopened with the "Unlocked" box in the CMS (client, 21 Dec 2026).
+// Approved books can't be reopened.
+export function isUnlocked(order) {
+    return Boolean(order) && order.stage !== STAGE.DRAFT && order.unlocked === true && !isApproved(order);
+}
+
+// Files, notes, stories and links: drafts, and submitted orders the team unlocked.
+function assertContentOpen(order) {
+    if (order.stage !== STAGE.DRAFT && !isUnlocked(order)) fail('LOCKED', LOCKED_MESSAGE);
 }
 
 // Gives the order the next free number (HD-1001…). Two orders saved at the same moment can read the
@@ -247,9 +278,14 @@ async function claimOrderNumber(order) {
     fail('ERROR', 'Could not give the order a number. Please try again.');
 }
 
-function addStageLog(order, stage, by) {
-    const line = new Date().toISOString().slice(0, 16).replace('T', ' ') + '  ' + stageTitle(stage) + (by ? '  (' + by + ')' : '');
+// One dated line in the order's "Stage history (auto)" field.
+function addLogLine(order, text) {
+    const line = new Date().toISOString().slice(0, 16).replace('T', ' ') + '  ' + text;
     order.stageLog = (order.stageLog ? order.stageLog + '\n' : '') + line;
+}
+
+function addStageLog(order, stage, by) {
+    addLogLine(order, stageTitle(stage) + (by ? '  (' + by + ')' : ''));
     const reached = Array.isArray(order.reachedStages) ? order.reachedStages : [];
     if (!reached.includes(stage)) order.reachedStages = reached.concat(stage);
 }
@@ -265,11 +301,11 @@ function deliveryText(order, home) {
     return order.usesRegisteredAddress !== false ? (home.address || '') : (order.deliveryAddress || '');
 }
 
-// "A4 Remembrance Book, 2 copies" (or '' when the size isn't chosen yet).
+// "Remembrance Book A4, 2 copies" (or '' when the size isn't chosen yet).
 function bookText(order) {
     if (!BOOK_SIZES.includes(order.bookSize)) return '';
     const n = Number(order.copies) || 1;
-    return order.bookSize + ' ' + BOOK_NAME + ', ' + n + (n === 1 ? ' copy' : ' copies');
+    return BOOK_NAME + ' ' + order.bookSize + ', ' + n + (n === 1 ? ' copy' : ' copies');
 }
 const fontText = order => order.font || 'Not chosen (Heyday to choose)';
 
@@ -359,13 +395,51 @@ export async function deleteDraft(who, orderId) {
     }
     for (const f of files) await wixData.remove(C.FILES, f._id, OPTS);
     for (const s of stories) await wixData.remove(C.STORIES, s._id, OPTS);
+    for (const l of await listLinks(order._id)) await wixData.remove(C.LINKS, l._id, OPTS);
     await wixData.remove(C.ORDERS, order._id, OPTS);
     return true;
 }
 
-function contentSummary(files, stories) {
+function contentSummary(files, stories, links) {
     const n = k => files.filter(f => f.kind === k).length;
-    return n('photo') + ' photos, ' + n('video') + ' videos, ' + n('audio') + ' recordings, ' + (stories.length + n('story')) + ' stories, ' + n('artefact') + ' artefacts';
+    return n('photo') + ' photos, ' + n('video') + ' videos, ' + n('audio') + ' recordings, ' + (stories.length + n('story')) + ' stories, ' + n('artefact') + ' artefacts' +
+        (links && links.length ? ', ' + links.length + (links.length === 1 ? ' large file link' : ' large file links') : '');
+}
+
+// Large-file links (FuneralLinks), oldest first. [] if the collection isn't there yet.
+async function listLinks(orderId) {
+    try {
+        return (await findAll(wixData.query(C.LINKS).eq('order', orderId))).sort((a, b) => new Date(a._createdDate) - new Date(b._createdDate));
+    } catch (e) {
+        console.warn('[Funeral] large file links not available', e && e.message);
+        return [];
+    }
+}
+
+// "https://… – note" per line (CMS field, e-mail variable).
+const linksText = links => links.map(l => l.title + (l.note ? ' – ' + l.note : '')).join('\n');
+
+// Everything saved in an order: files that finished uploading, typed stories, links.
+async function orderContent(orderId) {
+    return {
+        files: (await findAll(wixData.query(C.FILES).eq('order', orderId).eq('state', 'saved'))).sort(byName),
+        stories: (await findAll(wixData.query(C.STORIES).eq('order', orderId))).sort((a, b) => new Date(a._createdDate) - new Date(b._createdDate)),
+        links: await listLinks(orderId)
+    };
+}
+
+// Counts for the e-mails (team new-order e-mail etc.).
+function contentCounts(content) {
+    const n = k => content.files.filter(f => f.kind === k).length;
+    return {
+        photoCount: String(n('photo')),
+        videoCount: String(n('video')),
+        audioCount: String(n('audio')),
+        recordingCount: String(n('video') + n('audio')),
+        storyCount: String(content.stories.length + n('story')),
+        artefactCount: String(n('artefact')),
+        linkCount: String(content.links.length)
+    };
 }
 
 function notesText(order, files) {
@@ -392,9 +466,9 @@ export async function submitOrder(who, { orderId, acceptedTerms, termsLink } = {
     assertDraft(order);
     if (acceptedTerms !== true) fail('TERMS', 'Please tick the box to accept the order terms.');
     if (!bookText(order)) fail('INVALID', 'Please choose the book size (A5 or A4) and the number of copies in step 1.');
-    const files = (await findAll(wixData.query(C.FILES).eq('order', order._id).eq('state', 'saved'))).sort(byName);
-    const stories = await findAll(wixData.query(C.STORIES).eq('order', order._id));
-    if (!files.length && !stories.length) fail('INVALID', 'Please add at least one photo, recording or story before submitting.');
+    const content = await orderContent(order._id);
+    const { files, stories, links } = content;
+    if (!files.length && !stories.length && !links.length) fail('INVALID', 'Please add at least one photo, recording, story or link before submitting.');
     const pending = await wixData.query(C.FILES).eq('order', order._id).eq('state', 'pending').count(OPTS);
     if (pending) fail('INVALID', 'Some files are still uploading. Please wait for them to finish.');
 
@@ -405,31 +479,16 @@ export async function submitOrder(who, { orderId, acceptedTerms, termsLink } = {
     order.termsLink = clean(termsLink || who.settings[F_SETTINGS.ORDER_TERMS_URL], 500);
     order.submittedBy = who.staff._id;
     order.submittedDate = new Date();
-    order.contentSummary = contentSummary(files, stories);
+    order.contentSummary = contentSummary(files, stories, links);
+    order.largeFileLinks = linksText(links);
     setStageByCode(order, STAGE.SUBMITTED, who.staff.title);
     await wixData.update(C.ORDERS, order, OPTS);
 
-    const details = [
-        'Order: ' + order.orderNumber,
-        'Person: ' + order.personName,
-        'Funeral home: ' + home.title + ' (' + home.code + ')',
-        'Branch: ' + (branch ? branch.title : '–'),
-        'Staff member: ' + (staff ? staff.title + ' <' + staff.email + '>' : '–'),
-        'Submitted by: ' + who.staff.title + ' <' + who.staff.email + '> on ' + nowIso(),
-        'Book: ' + bookText(order),
-        'Delivery address: ' + deliveryText(order, home),
-        'Content: ' + order.contentSummary,
-        'Cover photo: ' + (order.coverPhoto || '–'),
-        'Cover wording: ' + (order.coverWording || '–'),
-        'Font: ' + fontText(order),
-        'Comments: ' + (order.comments || '–'),
-        'Order terms accepted: ' + nowIso() + ' (' + order.termsLink + ')'
-    ].join('\n') + '\n';
-    try { await dropbox.uploadText(order.dropboxPath + '/Order details.txt', details); } catch (e) { console.error('[Funeral] could not write Order details.txt', e); }
+    await writeOrderDetails(order, home, content, { staff, branch, by: who.staff });
     await writeNotes(order);
 
     const settings = who.settings;
-    const vars = await emailVars(order, settings, { home, staff, branch });
+    const vars = await emailVars(order, settings, { home, staff, branch, content });
     await onceForOrder(order, 'received', () => sendEmail(settings, F_EMAILS.ORDER_RECEIVED, { email: staff && staff.email, name: staff && staff.title }, vars));
     await onceForOrder(order, 'team-new-order', () => sendEmail(settings, F_EMAILS.TEAM_NEW_ORDER, teamTo(settings), {
         ...vars, submittedBy: who.staff.title, submittedByEmail: who.staff.email
@@ -437,12 +496,84 @@ export async function submitOrder(who, { orderId, acceptedTerms, termsLink } = {
     return getOrder(who, order._id);
 }
 
+const rowOf = async (collection, id) => (id ? wixData.get(collection, id, OPTS).catch(() => null) : null);
+
+// "Order details.txt" in the order's Dropbox folder. Written at submit, and again whenever content
+// changes while the order is unlocked (updatedBy = who changed it).
+async function writeOrderDetails(order, home, content, known = {}, updatedBy) {
+    if (!order.dropboxPath) return;
+    const staff = known.staff !== undefined ? known.staff : await rowOf(C.STAFF, refId(order.staff));
+    const branch = known.branch !== undefined ? known.branch : await rowOf(C.BRANCHES, refId(order.branch));
+    const by = known.by !== undefined ? known.by : await rowOf(C.STAFF, refId(order.submittedBy));
+    const person = s => (s ? s.title + ' <' + s.email + '>' : '–');
+    const lines = [
+        'Order: ' + order.orderNumber,
+        'Person: ' + order.personName,
+        'Funeral home: ' + home.title + ' (' + home.code + ')',
+        'Branch: ' + (branch ? branch.title : '–'),
+        'Staff member: ' + person(staff),
+        'Submitted by: ' + person(by) + ' on ' + isoOf(order.submittedDate),
+        'Book: ' + bookText(order),
+        'Delivery address: ' + deliveryText(order, home),
+        'Content: ' + order.contentSummary,
+        'Large file links:' + (content.links.length ? '' : ' –')
+    ];
+    content.links.forEach(l => lines.push('  ' + l.title + (l.note ? '\n      ' + l.note : '')));
+    lines.push(
+        'Cover photo: ' + (order.coverPhoto || '–'),
+        'Cover wording: ' + (order.coverWording || '–'),
+        'Font: ' + fontText(order),
+        'Comments: ' + (order.comments || '–'),
+        'Order terms accepted: ' + isoOf(order.termsAcceptedDate) + ' (' + (order.termsLink || '') + ')'
+    );
+    if (updatedBy) lines.push('', 'Content last changed while unlocked: ' + nowIso() + ' by ' + updatedBy);
+    try { await dropbox.uploadText(order.dropboxPath + '/Order details.txt', lines.join('\n') + '\n'); } catch (e) { console.error('[Funeral] could not write Order details.txt', e); }
+}
+
+// After content changes on a submitted (unlocked) order: brings the CMS row and the Dropbox text
+// files up to date, and e-mails the Heyday team once per portal visit (client: "once per session,
+// not once per file"). `visit` is a random ID the portal makes each time it is opened.
+// Drafts are skipped: everything is written when they are submitted.
+async function afterContentChange(who, orderId, visit) {
+    let order = await rowOf(C.ORDERS, orderId);
+    if (!order || order.stage === STAGE.DRAFT) return;
+    const content = await orderContent(order._id);
+    try {
+        order.contentSummary = contentSummary(content.files, content.stories, content.links);
+        order.largeFileLinks = linksText(content.links);
+        order = await wixData.update(C.ORDERS, order, OPTS);
+        await writeOrderDetails(order, who.home, content, {}, (who.staff.title || '') + ' <' + who.staff.email + '>');
+        await writeNotes(order);
+    } catch (e) { console.error('[Funeral] could not update order records', order.orderNumber, e); }
+    if (!isUnlocked(order)) return;
+    const key = 'content-' + (order.unlockedDate ? new Date(order.unlockedDate).getTime() : 'open') + '-' + visitId(visit);
+    if ((order.emailsSent || []).includes(key)) return;
+    const settings = who.settings;
+    const vars = await emailVars(order, settings, { home: who.home, content });
+    await onceForOrder(order, key, () => sendEmail(settings, F_EMAILS.TEAM_CONTENT_ADDED, teamTo(settings), {
+        ...vars, addedBy: who.staff.title || '', addedByEmail: who.staff.email || ''
+    }));
+}
+const visitId = v => String(v || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 40) || 'visit';
+
 async function emailVars(order, settings, known = {}) {
     const home = known.home || (refId(order.home) ? await wixData.get(C.HOMES, refId(order.home), OPTS) : null) || {};
     const staff = known.staff !== undefined ? known.staff : (refId(order.staff) ? await wixData.get(C.STAFF, refId(order.staff), OPTS) : null);
     const branch = known.branch !== undefined ? known.branch : (refId(order.branch) ? await wixData.get(C.BRANCHES, refId(order.branch), OPTS) : null);
+    const content = known.content || await orderContent(order._id);
     const portal = settings[F_SETTINGS.PORTAL_URL] || '';
+    const orderUrl = portal ? portal + (portal.includes('?') ? '&' : '?') + 'order=' + encodeURIComponent(order._id) : '';
+    const trackingNumber = clean(order.trackingNumber, 200);
+    const trackingLink = cleanLink(order.trackingLink);
     return {
+        ...contentCounts(content),
+        largeFileLinks: linksText(content.links) || '–',
+        trackingNumber,
+        trackingLink,
+        // For the dispatched e-mail, which can't hide empty parts: a line that always reads well,
+        // and a button link that falls back to the order page (which shows the delivery details).
+        trackingText: trackingNumber ? 'Tracking number: ' + trackingNumber : trackingLink ? 'You can track it with the button below.' : 'You can see the delivery details on the order page.',
+        trackingUrl: trackingLink || orderUrl,
         personName: order.personName || '',
         orderNumber: order.orderNumber || '',
         homeName: home.title || '',
@@ -458,7 +589,7 @@ async function emailVars(order, settings, known = {}) {
         comments: order.comments || '–',
         dropboxLink: order.dropboxFolder || '',
         portalUrl: portal,
-        orderUrl: portal ? portal + (portal.includes('?') ? '&' : '?') + 'order=' + encodeURIComponent(order._id) : ''
+        orderUrl
     };
 }
 
@@ -489,10 +620,24 @@ async function assertDropbox() {
     }
 }
 
-// Stops an order going over the client's limits (240 photos, 20 videos and recordings together).
-// adding = { kind: number of new files }. Files that failed to upload don't count.
-async function assertLimits(orderId, adding) {
-    for (const group of FILE_LIMITS) {
+const positive = (v, d) => { const n = parseInt(v, 10); return Number.isInteger(n) && n > 0 ? n : d; };
+
+// The client's upload limits, from Heyday Settings (defaults: 240 photos; 20 videos and audio
+// together). FUNERAL_AUDIO_COUNTS_IN_LIMIT = "no" makes the 20 count videos only.
+// Artefacts and story documents are never counted.
+export function fileLimits(settings = {}) {
+    const audioIn = !/^(no|false|0|n)$/i.test(String(settings[F_SETTINGS.AUDIO_COUNTS_IN_LIMIT] || LIMIT_DEFAULTS.AUDIO_COUNTS_IN_LIMIT).trim());
+    const rec = positive(settings[F_SETTINGS.MAX_VIDEOS_AND_AUDIO], LIMIT_DEFAULTS.MAX_VIDEOS_AND_AUDIO);
+    return [
+        { kinds: ['photo'], max: positive(settings[F_SETTINGS.MAX_PHOTOS], LIMIT_DEFAULTS.MAX_PHOTOS), label: 'photos' },
+        audioIn ? { kinds: ['video', 'audio'], max: rec, label: 'videos and recordings' } : { kinds: ['video'], max: rec, label: 'videos' }
+    ];
+}
+
+// Stops an order going over the limits. adding = { kind: number of new files }.
+// Files that failed to upload don't count.
+async function assertLimits(orderId, adding, settings) {
+    for (const group of fileLimits(settings)) {
         const extra = group.kinds.reduce((sum, k) => sum + (adding[k] || 0), 0);
         if (!extra) continue;
         let used = 0;
@@ -505,23 +650,29 @@ async function assertLimits(orderId, adding) {
     }
 }
 
+// The highest number used so far for a kind (files are named 001_…, 002_…). Uses the numbers in the
+// names rather than a count, so a removed file's number is never given to a new file.
+// Typed stories and story documents share the Stories folder, so they share the numbering.
+const numberIn = p => { const m = /\/(\d+)_[^/]*$/.exec(String(p || '')); return m ? parseInt(m[1], 10) : 0; };
+async function lastNumber(orderId, kind) {
+    let rows = await findAll(wixData.query(C.FILES).eq('order', orderId).eq('kind', kind));
+    if (kind === 'story') rows = rows.concat(await findAll(wixData.query(C.STORIES).eq('order', orderId)));
+    return rows.reduce((max, r) => Math.max(max, numberIn(r.dropboxPath)), 0);
+}
+
 // Prepares up to UPLOAD_BATCH files: creates their rows and one-time Dropbox upload links.
 export async function prepareUploads(who, { orderId, files } = {}) {
     const order = await requireOrder(who, orderId);
-    assertDraft(order);
+    assertContentOpen(order);
     const list = Array.isArray(files) ? files.slice(0, F_LIMITS.UPLOAD_BATCH) : [];
     if (!list.length) return { uploads: [] };
     const checked = cleanFiles(list);
     const adding = {};
     checked.forEach(f => { adding[f.kind] = (adding[f.kind] || 0) + 1; });
-    await assertLimits(order._id, adding);
+    await assertLimits(order._id, adding, who.settings);
     await assertDropbox();
     const seq = {};
-    for (const kind of Object.keys(adding)) {
-        seq[kind] = await wixData.query(C.FILES).eq('order', order._id).eq('kind', kind).count(OPTS);
-        // Typed stories and story documents share the Stories folder, so they share the numbering.
-        if (kind === 'story') seq[kind] += await wixData.query(C.STORIES).eq('order', order._id).count(OPTS);
-    }
+    for (const kind of Object.keys(adding)) seq[kind] = await lastNumber(order._id, kind);
     const planned = checked.map(f => {
         seq[f.kind] += 1;
         const fileName = pad(seq[f.kind], 3) + '_' + f.base + '.' + f.ext;
@@ -555,43 +706,46 @@ async function requireFile(who, fileId) {
 }
 
 // The browser says which uploads finished; Dropbox is checked before a file counts as saved.
-export async function confirmUploads(who, items) {
+export async function confirmUploads(who, items, visit) {
     const list = Array.isArray(items) ? items.slice(0, F_LIMITS.UPLOAD_BATCH) : [];
-    return {
-        results: await mapLimit(list, F_LIMITS.UPLOAD_CONCURRENCY, async (it) => {
-            try {
-                const { file } = await requireFile(who, it && it.fileId);
-                if (file.state === 'pending') {
-                    let saved = false;
-                    if (it.ok) {
-                        try {
-                            const meta = await dropbox.getMetadata(file.dropboxPath);
-                            saved = Boolean(meta && meta['.tag'] === 'file');
-                            if (saved && meta.size) file.sizeBytes = meta.size;
-                        } catch (e) { console.error('[Funeral] could not check upload', file.dropboxPath, e); }
-                    }
-                    file.state = saved ? 'saved' : 'failed';
-                    if (saved && typeof it.thumb === 'string' && it.thumb.startsWith('data:image/') && it.thumb.length < 80000) file.thumb = it.thumb;
-                    await wixData.update(C.FILES, file, OPTS);
+    const changed = new Set();
+    const results = await mapLimit(list, F_LIMITS.UPLOAD_CONCURRENCY, async (it) => {
+        try {
+            const { file, order } = await requireFile(who, it && it.fileId);
+            if (file.state === 'pending') {
+                let saved = false;
+                if (it.ok) {
+                    try {
+                        const meta = await dropbox.getMetadata(file.dropboxPath);
+                        saved = Boolean(meta && meta['.tag'] === 'file');
+                        if (saved && meta.size) file.sizeBytes = meta.size;
+                    } catch (e) { console.error('[Funeral] could not check upload', file.dropboxPath, e); }
                 }
-                return { fileId: file._id, state: file.state };
-            } catch (e) {
-                return { fileId: it && it.fileId, state: 'error' };
+                file.state = saved ? 'saved' : 'failed';
+                if (saved && typeof it.thumb === 'string' && it.thumb.startsWith('data:image/') && it.thumb.length < 80000) file.thumb = it.thumb;
+                await wixData.update(C.FILES, file, OPTS);
+                if (saved && order.stage !== STAGE.DRAFT) changed.add(order._id);
             }
-        })
-    };
+            return { fileId: file._id, state: file.state };
+        } catch (e) {
+            return { fileId: it && it.fileId, state: 'error' };
+        }
+    });
+    for (const id of changed) await afterContentChange(who, id, visit);
+    return { results };
 }
 
-export async function retryUpload(who, fileId) {
+export async function retryUpload(who, fileId, visit) {
     const { file, order } = await requireFile(who, fileId);
-    assertDraft(order);
+    assertContentOpen(order);
     if (file.state === 'saved') return { state: 'saved' };
-    if (file.state === 'failed') await assertLimits(order._id, { [file.kind]: 1 });
+    if (file.state === 'failed') await assertLimits(order._id, { [file.kind]: 1 }, who.settings);
     await assertDropbox();
     const meta = await dropbox.getMetadata(file.dropboxPath).catch(() => null);
     if (meta && meta['.tag'] === 'file') {
         file.state = 'saved';
         await wixData.update(C.FILES, file, OPTS);
+        if (order.stage !== STAGE.DRAFT) await afterContentChange(who, order._id, visit);
         return { state: 'saved' };
     }
     file.state = 'pending';
@@ -599,28 +753,52 @@ export async function retryUpload(who, fileId) {
     return { state: 'pending', uploadUrl: await dropbox.getTemporaryUploadLink(file.dropboxPath) };
 }
 
-export async function removeFile(who, fileId) {
+// Where a file removed from an unlocked order is kept: <order>/Removed/<same folder>/<name>.
+function removedPath(order, path) {
+    const p = String(path || '');
+    const inside = p.startsWith(order.dropboxPath + '/') ? p.slice(order.dropboxPath.length + 1) : p.split('/').pop();
+    return order.dropboxPath + '/' + REMOVED_FOLDER + '/' + inside;
+}
+
+// Draft: the file is deleted from Dropbox. Unlocked (already submitted) order: the Dropbox copy is
+// kept and moved to the "Removed" folder, because the team may already be using it.
+export async function removeFile(who, fileId, visit) {
     const { file, order } = await requireFile(who, fileId);
-    assertDraft(order);
+    assertContentOpen(order);
+    const draft = order.stage === STAGE.DRAFT;
+    if (!draft && order.coverFileId === file._id) {
+        fail('INVALID', 'This photo is the chosen cover, so it can\'t be removed here. Please contact Heyday if the cover needs to change.');
+    }
     if (file.state === 'saved') {
-        try { await dropbox.deleteFile(file.dropboxPath); } catch (e) { console.warn('[Funeral] could not delete', file.dropboxPath, e && e.message); }
+        if (draft) {
+            try { await dropbox.deleteFile(file.dropboxPath); } catch (e) { console.warn('[Funeral] could not delete', file.dropboxPath, e && e.message); }
+        } else {
+            try { await dropbox.moveFile(file.dropboxPath, removedPath(order, file.dropboxPath)); } catch (e) { console.warn('[Funeral] could not move to Removed', file.dropboxPath, e && e.message); }
+        }
     }
     await wixData.remove(C.FILES, file._id, OPTS);
-    if (order.coverFileId === file._id) {
-        order.coverFileId = '';
-        order.coverPhoto = '';
-        await wixData.update(C.ORDERS, order, OPTS);
+    if (draft) {
+        if (order.coverFileId === file._id) {
+            order.coverFileId = '';
+            order.coverPhoto = '';
+            await wixData.update(C.ORDERS, order, OPTS);
+        }
+        await writeNotes(order);
+    } else if (file.state === 'saved') {
+        await afterContentChange(who, order._id, visit);
     }
-    await writeNotes(order);
     return true;
 }
 
-export async function setFileNote(who, { fileId, note } = {}) {
+export async function setFileNote(who, { fileId, note, visit } = {}) {
     const { file, order } = await requireFile(who, fileId);
-    assertDraft(order);
-    file.note = clean(note, F_LIMITS.NOTE_MAX_CHARS);
+    assertContentOpen(order);
+    const text = clean(note, F_LIMITS.NOTE_MAX_CHARS);
+    if (text === (file.note || '')) return { fileId: file._id, note: file.note || '' };
+    file.note = text;
     await wixData.update(C.FILES, file, OPTS);
-    await writeNotes(order);
+    if (order.stage === STAGE.DRAFT) await writeNotes(order);
+    else await afterContentChange(who, order._id, visit);
     return { fileId: file._id, note: file.note };
 }
 
@@ -632,28 +810,63 @@ export async function getFileLink(who, fileId) {
 
 // ---------- stories ----------
 
-export async function addStory(who, { orderId, title, text } = {}) {
+export async function addStory(who, { orderId, title, text, visit } = {}) {
     const order = await requireOrder(who, orderId);
-    assertDraft(order);
+    assertContentOpen(order);
     const t = clean(title, 150);
     const body = clean(text, F_LIMITS.STORY_MAX_CHARS);
     if (!t || !body) fail('INVALID', 'Please add a title and the story.');
     await assertDropbox();
-    const n = (await wixData.query(C.STORIES).eq('order', order._id).count(OPTS)) +
-        (await wixData.query(C.FILES).eq('order', order._id).eq('kind', 'story').count(OPTS)) + 1;
+    const n = (await lastNumber(order._id, 'story')) + 1;
     const path = order.dropboxPath + '/' + STORIES_FOLDER + '/' + pad(n, 3) + '_' + dropbox.safeName(t, 40) + '.txt';
     await dropbox.uploadText(path, t + '\n\n' + body + '\n');
     const story = await wixData.insert(C.STORIES, { title: t, order: order._id, text: body, dropboxPath: path }, OPTS);
+    if (order.stage !== STAGE.DRAFT) await afterContentChange(who, order._id, visit);
     return { id: story._id, title: story.title, text: story.text };
 }
 
-export async function removeStory(who, storyId) {
+export async function removeStory(who, storyId, visit) {
     const story = storyId ? await wixData.get(C.STORIES, storyId, OPTS) : null;
     if (!story) fail('NOT_FOUND', 'Story not found.');
     const order = await requireOrder(who, refId(story.order));
-    assertDraft(order);
-    try { await dropbox.deleteFile(story.dropboxPath); } catch (e) { console.warn('[Funeral] could not delete story file', e && e.message); }
+    assertContentOpen(order);
+    if (order.stage === STAGE.DRAFT) {
+        try { await dropbox.deleteFile(story.dropboxPath); } catch (e) { console.warn('[Funeral] could not delete story file', e && e.message); }
+    } else {
+        try { await dropbox.moveFile(story.dropboxPath, removedPath(order, story.dropboxPath)); } catch (e) { console.warn('[Funeral] could not move story to Removed', e && e.message); }
+    }
     await wixData.remove(C.STORIES, story._id, OPTS);
+    if (order.stage !== STAGE.DRAFT) await afterContentChange(who, order._id, visit);
+    return true;
+}
+
+// ---------- large-file links (client, 21 Dec 2026) ----------
+// For files too big to upload (e.g. a livestream recording): the funeral home pastes a share link.
+// Links are only ever shown as clickable links, never embedded.
+
+const linkOut = l => ({ id: l._id, url: l.title, note: l.note || '' });
+
+export async function addLink(who, { orderId, url, note, visit } = {}) {
+    const order = await requireOrder(who, orderId);
+    assertContentOpen(order);
+    const href = cleanLink(url);
+    if (!href) fail('INVALID', 'Please paste a full link, starting with https:// or http://');
+    const count = await wixData.query(C.LINKS).eq('order', order._id).count(OPTS);
+    if (count >= F_LIMITS.MAX_LINKS) fail('LIMIT', 'An order can have up to ' + F_LIMITS.MAX_LINKS + ' links.');
+    const row = await wixData.insert(C.LINKS, {
+        title: href, order: order._id, note: clean(note, F_LIMITS.NOTE_MAX_CHARS), addedBy: who.staff.title || who.staff.email
+    }, OPTS);
+    if (order.stage !== STAGE.DRAFT) await afterContentChange(who, order._id, visit);
+    return linkOut(row);
+}
+
+export async function removeLink(who, linkId, visit) {
+    const link = linkId ? await wixData.get(C.LINKS, linkId, OPTS).catch(() => null) : null;
+    if (!link) fail('NOT_FOUND', 'Link not found.');
+    const order = await requireOrder(who, refId(link.order));
+    assertContentOpen(order);
+    await wixData.remove(C.LINKS, link._id, OPTS);
+    if (order.stage !== STAGE.DRAFT) await afterContentChange(who, order._id, visit);
     return true;
 }
 
@@ -667,7 +880,7 @@ function orderSummary(o, staffById, branchById) {
     return {
         id: o._id, number: o.orderNumber || '', personName: o.personName || '', stage: o.stage, stageTitle: stageTitle(o.stage),
         branchId: refId(o.branch), branchName: b ? b.title : '', staffName: s ? s.title : '',
-        submittedDate: o.submittedDate || null, createdDate: o._createdDate || null
+        submittedDate: o.submittedDate || null, createdDate: o._createdDate || null, unlocked: isUnlocked(o)
     };
 }
 
@@ -688,6 +901,7 @@ export async function getOrder(who, orderId) {
     order = await syncOrder(order, who.settings);
     const files = (await findAll(wixData.query(C.FILES).eq('order', order._id).ne('state', 'failed'))).sort(byName);
     const stories = (await findAll(wixData.query(C.STORIES).eq('order', order._id))).sort((a, b) => new Date(a._createdDate) - new Date(b._createdDate));
+    const links = await listLinks(order._id);
     const proofs = (await findAll(wixData.query(C.PROOFS).eq('order', order._id).eq('processed', true))).sort((a, b) => a.version - b.version);
     const feedback = (await findAll(wixData.query(C.FEEDBACK).eq('order', order._id))).sort((a, b) => new Date(a.date) - new Date(b.date));
     const staff = refId(order.staff) ? await wixData.get(C.STAFF, refId(order.staff), OPTS) : null;
@@ -707,6 +921,7 @@ export async function getOrder(who, orderId) {
         stageTitle: stageTitle(order.stage),
         reachedStages: order.reachedStages || [],
         editable: order.stage === STAGE.DRAFT,
+        unlocked: isUnlocked(order),
         branchId: refId(order.branch), branchName: branch ? branch.title : '',
         staffId: refId(order.staff), staffName: staff ? staff.title : '',
         submittedBy: by ? by.title : '', submittedDate: order.submittedDate || null,
@@ -718,6 +933,8 @@ export async function getOrder(who, orderId) {
         termsAcceptedDate: order.termsAcceptedDate || null,
         files: files.map(fileOut),
         stories: stories.map(s => ({ id: s._id, title: s.title, text: s.text })),
+        links: links.map(linkOut),
+        trackingNumber: clean(order.trackingNumber, 200), trackingLink: cleanLink(order.trackingLink),
         proofs: proofs.map(p => ({ id: p._id, version: p.version, date: p.uploadedDate || p._createdDate })),
         latestProofId: latest ? latest._id : null,
         canReview: Boolean(latest) && order.stage === STAGE.READY,
@@ -770,6 +987,11 @@ export async function respondToProof(who, { proofId, action, notes } = {}) {
         action: action === 'approve' ? 'Approved' : 'Changes requested', notes: text, date: new Date()
     }, OPTS);
     setStageByCode(order, action === 'approve' ? STAGE.APPROVED : STAGE.CHANGES, who.staff.title);
+    if (action === 'approve' && (order.unlocked || order.unlockedDate)) {
+        order.unlocked = false;
+        order.unlockedDate = null;
+        addLogLine(order, 'Locked again (book approved)');
+    }
     await wixData.update(C.ORDERS, order, OPTS);
 
     const settings = who.settings;
@@ -880,19 +1102,61 @@ export function checkTeamStage(order) {
 }
 
 // E-mails that follow a stage the team set (only "dispatched" has one).
+// The tracking number / link are included if the team filled them in before setting the stage.
 export async function afterTeamStage(order, settingsIn) {
-    if (order.stage !== STAGE.COMPLETED) return;
+    if (order.stage !== STAGE.COMPLETED || (order.emailsSent || []).includes('dispatched')) return;
     const settings = settingsIn || await getSettings();
     const vars = await emailVars(order, settings);
     await onceForOrder(order, 'dispatched', () => sendEmail(settings, F_EMAILS.DISPATCHED, { email: vars.staffEmail, name: vars.staffName }, vars));
 }
 
-// Brings one order up to date in case a CMS hook didn't run: checks a stage the team changed,
-// sends a missed dispatch e-mail and processes proofs added more than a couple of minutes ago.
+// ---------- "Unlocked" tick box (client, 21 Dec 2026) ----------
+
+// Checks the "Unlocked" box the team ticks in the CMS so the funeral home can add or remove
+// content on a submitted order. Changes `order` in place. Drafts don't need it and approved books
+// can't be reopened, so the box is unticked again in those cases. The stage never changes.
+export function checkUnlock(order) {
+    const on = order.unlocked === true;
+    if (on && (order.stage === STAGE.DRAFT || isApproved(order))) {
+        const why = order.stage === STAGE.DRAFT ? 'the order hasn\'t been submitted yet' : 'the book is already approved';
+        order.unlocked = false;
+        order.unlockedDate = null;
+        addLogLine(order, 'Unlock undone: ' + why);
+        console.warn('[Funeral] unlock undone on ' + order.orderNumber + ': ' + why);
+        return { changed: true, refused: why };
+    }
+    if (on && !order.unlockedDate) {
+        order.unlockedDate = new Date();
+        addLogLine(order, 'Unlocked for more content  (Heyday team)');
+        return { changed: true, opened: true };
+    }
+    if (!on && order.unlockedDate) {
+        order.unlockedDate = null;
+        addLogLine(order, 'Locked again  (Heyday team)');
+        return { changed: true, closed: true };
+    }
+    return { changed: false };
+}
+
+// E-mail 12 to the staff member on the order, once each time the order is unlocked.
+export async function afterUnlock(order, settingsIn) {
+    if (!isUnlocked(order) || !order.unlockedDate) return;
+    const key = 'unlocked-' + new Date(order.unlockedDate).getTime();
+    if ((order.emailsSent || []).includes(key)) return;
+    const settings = settingsIn || await getSettings();
+    const vars = await emailVars(order, settings);
+    await onceForOrder(order, key, () => sendEmail(settings, F_EMAILS.ORDER_UNLOCKED, { email: vars.staffEmail, name: vars.staffName }, vars));
+}
+
+// Brings one order up to date in case a CMS hook didn't run: checks a stage the team changed and
+// the "Unlocked" box, sends missed dispatch / unlocked e-mails and processes proofs added more than
+// a couple of minutes ago.
 export async function syncOrder(order, settings) {
     const check = checkTeamStage(order);
-    if (check.changed || check.reverted) order = await wixData.update(C.ORDERS, order, OPTS);
+    const lock = checkUnlock(order);
+    if (check.changed || check.reverted || lock.changed) order = await wixData.update(C.ORDERS, order, OPTS);
     if (order.stage === STAGE.COMPLETED) await afterTeamStage(order, settings);
+    await afterUnlock(order, settings);
     if (order.stage !== STAGE.DRAFT) {
         const cutoff = new Date(Date.now() - F_LIMITS.PROOF_SYNC_DELAY_MS);
         const waiting = await findAll(wixData.query(C.PROOFS).eq('order', order._id).ne('processed', true).lt('_createdDate', cutoff));
@@ -964,7 +1228,7 @@ export async function getPortalState() {
         stages: STAGES.filter(s => s.key !== STAGE.DRAFT).map(s => ({ key: s.key, title: s.title })),
         bookName: BOOK_NAME,
         bookSizes: BOOK_SIZES,
-        limits: { maxFileBytes: F_LIMITS.MAX_FILE_BYTES, uploadBatch: F_LIMITS.UPLOAD_BATCH, maxCopies: F_LIMITS.MAX_COPIES, files: FILE_LIMITS },
+        limits: { maxFileBytes: F_LIMITS.MAX_FILE_BYTES, uploadBatch: F_LIMITS.UPLOAD_BATCH, maxCopies: F_LIMITS.MAX_COPIES, maxLinks: F_LIMITS.MAX_LINKS, files: fileLimits(settings) },
         orders: who.state === 'ok' ? await listOrders(who) : []
     };
 }

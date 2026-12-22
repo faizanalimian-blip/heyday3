@@ -8,7 +8,7 @@
 import {
     getFuneralPortal, acceptSignupTerms, listOrders, getOrder, saveOrderDetails, savePreferences, deleteDraft, submitOrder,
     prepareUploads, confirmUploads, retryUpload, removeFile, setFileNote, getFileLink, addStory, removeStory,
-    getProofLink, respondToProof
+    addLink, removeLink, getProofLink, respondToProof
 } from 'backend/funeral-portal.web';
 import { getBackendBuild } from 'backend/heyday-version.web';
 import { HEYDAY_BUILD } from 'public/heyday/build';
@@ -18,7 +18,7 @@ import { authentication, currentMember } from 'wix-members-frontend';
 const API = {
     getFuneralPortal, acceptSignupTerms, listOrders, getOrder, saveOrderDetails, savePreferences, deleteDraft, submitOrder,
     prepareUploads, confirmUploads, retryUpload, removeFile, setFileNote, getFileLink, addStory, removeStory,
-    getProofLink, respondToProof
+    addLink, removeLink, getProofLink, respondToProof
 };
 
 export function initFuneralPortal(element) {

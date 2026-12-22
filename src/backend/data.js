@@ -28,13 +28,15 @@ export async function FuneralStaff_afterUpdate(item) {
     return item;
 }
 
-// ----- Funeral Orders: check stage changes the team makes -----
+// ----- Funeral Orders: check stage changes and the "Unlocked" box the team uses -----
 export function FuneralOrders_beforeUpdate(item) {
     try { funeral.checkTeamStage(item); } catch (e) { log('FuneralOrders_beforeUpdate', e); }
+    try { funeral.checkUnlock(item); } catch (e) { log('FuneralOrders_beforeUpdate unlock', e); }
     return item;
 }
 export async function FuneralOrders_afterUpdate(item) {
     try { await funeral.afterTeamStage(item); } catch (e) { log('FuneralOrders_afterUpdate', e); }
+    try { await funeral.afterUnlock(item); } catch (e) { log('FuneralOrders_afterUpdate unlock', e); }
     return item;
 }
 

@@ -11,7 +11,8 @@ export const F_COLLECTIONS = {
     FILES: 'FuneralFiles',
     STORIES: 'FuneralStories',
     PROOFS: 'FuneralProofs',
-    FEEDBACK: 'FuneralFeedback'
+    FEEDBACK: 'FuneralFeedback',
+    LINKS: 'FuneralLinks'
 };
 
 // The seven stages + Draft. The key is the row _id in FuneralStages, so the team picks the
@@ -45,14 +46,15 @@ export const F_LIMITS = {
     STORY_MAX_CHARS: 50000,
     NOTE_MAX_CHARS: 1000,
     MAX_COPIES: 20,
+    MAX_LINKS: 50,                     // large-file links per order
+    LINK_MAX_CHARS: 2000,
     PROOF_SYNC_DELAY_MS: 2 * 60 * 1000 // the hourly job / portal only process proofs the CMS hook missed
 };
 
-// Most files of these kinds one order can have (client, 16 Dec 2026).
-export const FILE_LIMITS = [
-    { kinds: ['photo'], max: 240, label: 'photos' },
-    { kinds: ['video', 'audio'], max: 20, label: 'videos and recordings' }
-];
+// Most files one order can have (client, 16 and 21 Dec 2026). The team can change these in
+// Heyday Settings (FUNERAL_MAX_PHOTOS, FUNERAL_MAX_VIDEOS_AND_AUDIO, FUNERAL_AUDIO_COUNTS_IN_LIMIT);
+// these are the values used when a setting is missing or not a number above 0.
+export const LIMIT_DEFAULTS = { MAX_PHOTOS: 240, MAX_VIDEOS_AND_AUDIO: 20, AUDIO_COUNTS_IN_LIMIT: 'yes' };
 
 // File kinds and their Dropbox folders. Stories can be typed (FuneralStories) or uploaded as
 // Word / PDF documents (kind "story", only these extensions).
@@ -65,6 +67,8 @@ export const KINDS = {
 };
 export const STORIES_FOLDER = 'Stories';
 export const PROOFS_FOLDER = 'Proofs';
+// Files removed from an unlocked (already submitted) order are moved here, not deleted.
+export const REMOVED_FOLDER = 'Removed';
 export const ROOT_FOLDER = '/Funeral Homes';
 
 // The client's font list (16 Dec 2026). Optional: empty means Heyday chooses.
@@ -83,7 +87,10 @@ export const F_SETTINGS = {
     ORDER_TERMS_URL: 'FUNERAL_ORDER_TERMS_URL',
     SUPPORT_EMAIL: 'FUNERAL_SUPPORT_EMAIL',
     NEXT_ORDER_NUMBER: 'NEXT_FUNERAL_ORDER_NUMBER',
-    NEXT_HOME_NUMBER: 'NEXT_FUNERAL_HOME_NUMBER'
+    NEXT_HOME_NUMBER: 'NEXT_FUNERAL_HOME_NUMBER',
+    MAX_PHOTOS: 'FUNERAL_MAX_PHOTOS',
+    MAX_VIDEOS_AND_AUDIO: 'FUNERAL_MAX_VIDEOS_AND_AUDIO',
+    AUDIO_COUNTS_IN_LIMIT: 'FUNERAL_AUDIO_COUNTS_IN_LIMIT'
 };
 
 // Triggered E-mail IDs (Developer Tools > Triggered Emails). Empty = that e-mail is skipped.
@@ -96,7 +103,9 @@ export const F_EMAILS = {
     DISPATCHED: 'FUNERAL_EMAIL_DISPATCHED',
     TEAM_NEW_ORDER: 'FUNERAL_EMAIL_TEAM_NEW_ORDER',
     TEAM_CHANGES: 'FUNERAL_EMAIL_TEAM_CHANGES',
-    TEAM_APPROVED: 'FUNERAL_EMAIL_TEAM_APPROVED'
+    TEAM_APPROVED: 'FUNERAL_EMAIL_TEAM_APPROVED',
+    TEAM_CONTENT_ADDED: 'FUNERAL_EMAIL_TEAM_CONTENT_ADDED',
+    ORDER_UNLOCKED: 'FUNERAL_EMAIL_ORDER_UNLOCKED'
 };
 
 export const F_SETTING_DEFAULTS = {
@@ -107,6 +116,9 @@ export const F_SETTING_DEFAULTS = {
     FUNERAL_SUPPORT_EMAIL: 'support@heyday-journal.com',
     NEXT_FUNERAL_ORDER_NUMBER: '1001',
     NEXT_FUNERAL_HOME_NUMBER: '101',
+    FUNERAL_MAX_PHOTOS: '240',
+    FUNERAL_MAX_VIDEOS_AND_AUDIO: '20',
+    FUNERAL_AUDIO_COUNTS_IN_LIMIT: 'yes',
     FUNERAL_EMAIL_WELCOME: '',
     FUNERAL_EMAIL_ORDER_RECEIVED: '',
     FUNERAL_EMAIL_PROOF_READY: '',
@@ -115,7 +127,9 @@ export const F_SETTING_DEFAULTS = {
     FUNERAL_EMAIL_DISPATCHED: '',
     FUNERAL_EMAIL_TEAM_NEW_ORDER: '',
     FUNERAL_EMAIL_TEAM_CHANGES: '',
-    FUNERAL_EMAIL_TEAM_APPROVED: ''
+    FUNERAL_EMAIL_TEAM_APPROVED: '',
+    FUNERAL_EMAIL_TEAM_CONTENT_ADDED: '',
+    FUNERAL_EMAIL_ORDER_UNLOCKED: ''
 };
 
 // CMS collections created by the setup button. All admin-only: the portal reads and writes them
@@ -155,7 +169,9 @@ export const SCHEMAS = [
         T('termsLink', 'Order terms link seen (auto)'), B('usesRegisteredAddress', 'Registered address (auto)'),
         T('coverFileId', 'Cover file ID (auto)'), T('dropboxPath', 'Dropbox path (auto)'),
         T('confirmedStage', 'Last checked stage (auto)'), A('reachedStages', 'Stages reached (auto)'),
-        T('stageLog', 'Stage history (auto)'), A('emailsSent', 'E-mails sent (auto)')
+        T('stageLog', 'Stage history (auto)'), A('emailsSent', 'E-mails sent (auto)'),
+        B('unlocked', 'Unlocked (funeral home can add content)'), D('unlockedDate', 'Unlocked since (auto)'),
+        T('largeFileLinks', 'Large file links (auto)'), T('trackingNumber', 'Tracking number'), T('trackingLink', 'Tracking link')
     ] },
     { id: F_COLLECTIONS.FILES, name: 'Funeral Files', fields: [
         T('title', 'File name'), R('order', 'Order', F_COLLECTIONS.ORDERS), T('kind', 'Type'), T('note', 'Note'),
@@ -174,5 +190,8 @@ export const SCHEMAS = [
         T('title', 'Feedback'), R('order', 'Order', F_COLLECTIONS.ORDERS), R('proof', 'Proof', F_COLLECTIONS.PROOFS),
         N('version', 'Version'), R('staff', 'Staff member', F_COLLECTIONS.STAFF), T('action', 'Action'),
         T('notes', 'Change notes'), D('date', 'Date')
+    ] },
+    { id: F_COLLECTIONS.LINKS, name: 'Funeral Links', fields: [
+        T('title', 'Link'), R('order', 'Order', F_COLLECTIONS.ORDERS), T('note', 'Note'), T('addedBy', 'Added by (auto)')
     ] }
 ];

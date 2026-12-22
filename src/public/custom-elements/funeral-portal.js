@@ -22,9 +22,9 @@
     const UPLOAD_TRIES = 3;
     const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const KINDS = [
-        { k: 'photo', label: 'Photos', short: 'Photos', icon: 'image', accept: 'image/*,.heic,.heif,.HEIC,.HEIF', tag: 'Favourite moments, ready for their next chapter.', hint: 'Images · Up to {photo} photos · Up to 150 MB each' },
-        { k: 'video', label: 'Videos', short: 'Videos', icon: 'video', accept: 'video/*', tag: 'Speeches, celebrations and moving moments.', hint: 'Videos · Up to {rec} videos and recordings in total · Up to 150 MB each' },
-        { k: 'audio', label: 'Voice recordings & audio', short: 'Recordings', icon: 'mic', accept: 'audio/*,.m4a,.mp3,.wav,.aac', tag: 'Voices, songs and messages worth keeping.', hint: 'Audio, e.g. voice messages or songs · Up to {rec} videos and recordings in total · Up to 150 MB each' },
+        { k: 'photo', label: 'Photos', short: 'Photos', icon: 'image', accept: 'image/*,.heic,.heif,.HEIC,.HEIF', tag: 'Favourite moments, ready for their next chapter.', hint: 'Images · {limit} · Up to 150 MB each' },
+        { k: 'video', label: 'Videos', short: 'Videos', icon: 'video', accept: 'video/*', tag: 'Speeches, celebrations and moving moments.', hint: 'Videos · {limit} · Up to 150 MB each' },
+        { k: 'audio', label: 'Voice recordings & audio', short: 'Recordings', icon: 'mic', accept: 'audio/*,.m4a,.mp3,.wav,.aac', tag: 'Voices, songs and messages worth keeping.', hint: 'Audio, e.g. voice messages or songs · {limit} · Up to 150 MB each' },
         { k: 'story', label: 'Stories', short: 'Stories', icon: 'pen', accept: '.doc,.docx,.pdf,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', exts: ['doc', 'docx', 'pdf'], tag: 'A life story, memories or a eulogy, in their own words.', hint: 'Word (.doc, .docx) or PDF · Up to 150 MB each' },
         { k: 'artefact', label: 'Artefacts & Memorabilia', short: 'Artefacts', icon: 'box', accept: 'image/*,application/pdf,.pdf,.heic,.heif', tag: 'Letters, certificates and treasured keepsakes.', hint: 'Scans or photos · PDF or images · Up to 150 MB each' }
     ];
@@ -58,7 +58,8 @@
         minus: '<path d="M5 12h14"/>',
         trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>',
         file: '<path d="M7 3.5h7l4.5 4.5v12a.5.5 0 0 1-.5.5H7a.5.5 0 0 1-.5-.5v-16a.5.5 0 0 1 .5-.5z"/><path d="M14 3.5V8h4.5"/>',
-        chevron: '<path d="M6 9l6 6 6-6"/>'
+        chevron: '<path d="M6 9l6 6 6-6"/>',
+        link: '<path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1 1"/><path d="M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1-1"/>'
     };
     const ic = (name, size) => '<svg class="ic" viewBox="0 0 24 24" width="' + (size || 20) + '" height="' + (size || 20) + '" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
 
@@ -283,9 +284,9 @@ a{color:var(--btn)}
 .trk .s.done .dot{background:var(--green);border-color:#d3d9c5;color:#7d8a6a}
 .trk .s.cur .dot{background:var(--btn);border-color:var(--btn);color:#fff;box-shadow:0 0 0 5px var(--active)}
 .trk .s.cur{color:var(--head);font-weight:500}
-.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));row-gap:14px;background:var(--green);border:1px solid var(--green2);border-radius:10px;padding:24px 10px;margin:0 0 26px}
+.counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:14px;background:var(--green);border:1px solid var(--green2);border-radius:10px;padding:24px 10px;margin:0 0 26px}
 .counts div{display:flex;gap:8px;align-items:center;justify-content:center;font-size:12px;color:#6b7560;border-left:1px solid #dde2d2;padding:0 6px}
-.counts div:first-child{border-left:0}
+.counts div:nth-child(3n+1){border-left:0}
 .counts .ic{color:#8a9478}
 .counts b{font-family:var(--serif);font-size:30px;font-weight:500;color:var(--btn);line-height:1}
 .proofcta{display:flex;gap:22px;align-items:center;background:var(--warm);border:1px solid var(--warmline);border-radius:10px;padding:28px 26px;flex-wrap:wrap}
@@ -343,6 +344,19 @@ a{color:var(--btn)}
 .story h3{font-size:23px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .story p{margin:8px 0 0;font-size:13.5px;color:var(--ink);white-space:pre-wrap}
 .gap:not(:empty){margin-bottom:16px}
+.links{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.links li{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:14px 16px}
+.links .lk{display:flex;gap:10px;align-items:flex-start;min-width:0}
+.links .lk .ic{flex:none;color:#8a9478;margin-top:1px}
+.links a{color:var(--btn);word-break:break-all;font-size:14px}
+.links .note{margin-top:8px}
+.linkadd{text-align:left;padding:30px}
+.linkadd h3{font-size:28px}
+.info.open{background:var(--warm);border:1px solid var(--warmline);color:var(--ink);align-items:flex-start;margin-bottom:22px}
+.info.open b{color:var(--head)}
+.track{margin-top:22px;padding-top:20px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between}
+.track span{font-size:13px;color:var(--muted)}
+.track b{display:block;margin-top:4px;font-size:15px;color:var(--head);font-weight:500;word-break:break-all}
 .storyadd{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:stretch}
 .storyadd .drop{padding:30px;margin:0}
 .storyadd .drop h3{font-size:28px}
@@ -482,6 +496,7 @@ a{color:var(--btn)}
             this.viewer = null;
             this.orderTab = 'overview';
             this.kindTab = 'photo';
+            this.visit = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
         }
 
         connectedCallback() {
@@ -616,7 +631,7 @@ a{color:var(--btn)}
         }
 
         afterRender() {
-            if (this.view === 'wizard' && this.step === 2) this.renderUploads();
+            if (this.editingContent()) this.renderUploads();
             if (this.view === 'proof') { this.updateViewer(); if (this.viewer && this.viewer.doc) this.drawPage(); }
         }
 
@@ -636,7 +651,7 @@ a{color:var(--btn)}
             let list = d.orders.slice();
             if (hasBranches && this.branch !== 'all') list = list.filter(o => o.branchId === this.branch);
             const rows = list.map(o => '<tr class="click" data-act="open" data-o="' + esc(o.id) + '">' +
-                '<td data-l="Memorial book" class="nolabel"><div class="who"><div class="ini">' + esc((o.personName || '?')[0].toUpperCase()) + '</div><div><b>' + esc(o.personName || '(no name yet)') + '</b><small>' + esc(o.number) + (hasBranches && o.branchName ? ' · ' + esc(o.branchName) : '') + '</small></div></div></td>' +
+                '<td data-l="Memorial book" class="nolabel"><div class="who"><div class="ini">' + esc((o.personName || '?')[0].toUpperCase()) + '</div><div><b>' + esc(o.personName || '(no name yet)') + '</b><small>' + esc(o.number) + (hasBranches && o.branchName ? ' · ' + esc(o.branchName) : '') + (o.unlocked ? ' · Open for more content' : '') + '</small></div></div></td>' +
                 '<td data-l="Created by">' + esc(o.staffName || '–') + '</td>' +
                 '<td data-l="Date submitted">' + (o.submittedDate ? fmtDate(o.submittedDate) : '<span style="color:var(--soft)">Not submitted</span>') + '</td>' +
                 '<td data-l="Production status">' + pill(o.stage, o.stage === 'draft' ? 'Draft' : o.stageTitle) + '</td>' +
@@ -649,7 +664,7 @@ a{color:var(--btn)}
                 (hasBranches ? '<div class="filter"><span style="font-size:13px;color:var(--muted)">Branch</span><select data-act="branch"><option value="all">All branches</option>' +
                     d.branches.map(b => '<option value="' + esc(b.id) + '"' + (this.branch === b.id ? ' selected' : '') + '>' + esc(b.name) + '</option>').join('') + '</select></div>' : '') + '</div>' +
                 (list.length ? '<table class="tbl"><thead><tr><th>Memorial Book</th><th>Created By</th><th>Date Submitted</th><th>Production Status</th><th>Book Review</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>'
-                    : '<div class="empty" style="border-top:1px solid var(--line)">No orders yet. Create your first memorial book.</div>') +
+                    : '<div class="empty" style="border-top:1px solid var(--line)">No orders yet. Place your first order.</div>') +
                 '<div class="tblfoot" style="border-top:' + (list.length ? '0' : '1px solid var(--line)') + '">' + ic('lock', 15) + 'You manage the memories and the family relationship. Heyday takes care of the book.</div></div>' +
                 '<div class="quiet"><span>' + ic('heart', 22) + 'Some things are too special to leave on a screen.</span><small>Thoughtfully created by Heyday. Together with you.</small></div>';
         }
@@ -772,34 +787,66 @@ a{color:var(--btn)}
 
         kindCount(k) {
             const o = this.order;
+            if (k === 'link') return (o.links || []).length;
             return o.files.filter(f => f.kind === k).length + (k === 'story' ? o.stories.length : 0);
         }
 
-        // Fills in the client's limits ({photo} = 240, {rec} = 20) in the upload hints.
+        // Fills in the limits from Heyday Settings (e.g. "Up to 240 photos") in the upload hints.
         hintOf(k) {
             const groups = (this.d.limits && this.d.limits.files) || [];
-            const max = kind => { const g = groups.find(x => x.kinds.includes(kind)); return g ? g.max : ''; };
-            return k.hint.replace('{photo}', max('photo')).replace('{rec}', max('video'));
+            const g = groups.find(x => x.kinds.includes(k.k));
+            const limit = g ? 'Up to ' + g.max + ' ' + g.label + (g.kinds.length > 1 ? ' in total' : '') : '';
+            return k.hint.replace('{limit}', limit).split(' · ').filter(Boolean).join(' · ');
         }
 
-        // "A4 Remembrance Book · 2 copies"
+        // "Remembrance Book A4 · 2 copies"
         bookText(o) {
             if (!o.bookSize) return 'Not chosen yet';
             const n = Number(o.copies) || 1;
-            return o.bookSize + ' ' + (this.d.bookName || 'Remembrance Book') + ' · ' + n + (n === 1 ? ' copy' : ' copies');
+            return (this.d.bookName || 'Remembrance Book') + ' ' + o.bookSize + ' · ' + n + (n === 1 ? ' copy' : ' copies');
         }
 
-        kindTabsHtml(act) {
-            return '<div class="ktabs" role="tablist">' + KINDS.map(k => '<button role="tab" class="' + (this.kindTab === k.k ? 'on' : '') + '" data-act="' + act + '" data-k="' + k.k + '">' + esc(act === 'otab' || k.k === 'audio' ? k.short : k.label) +
-                ' <span class="c" data-count="' + k.k + '">' + this.kindCount(k.k) + '</span></button>').join('') + '</div>';
+        // Is the content editor (uploads, notes, stories, links) on screen? Step 2 of a draft, or the
+        // content tab of a submitted order the Heyday team unlocked.
+        editingContent() {
+            return Boolean(this.order) && ((this.view === 'wizard' && this.step === 2) || (this.view === 'order' && this.orderTab === 'content' && this.order.unlocked === true));
+        }
+
+        kindTabsHtml(act, short) {
+            const tabs = KINDS.map(k => ({ k: k.k, label: short || k.k === 'audio' ? k.short : k.label })).concat({ k: 'link', label: short ? 'Links' : 'Large files' });
+            return '<div class="ktabs" role="tablist">' + tabs.map(t => '<button role="tab" class="' + (this.kindTab === t.k ? 'on' : '') + '" data-act="' + act + '" data-k="' + t.k + '">' + esc(t.label) +
+                ' <span class="c" data-count="' + t.k + '">' + this.kindCount(t.k) + '</span></button>').join('') + '</div>';
         }
 
         countsHtml() {
+            return '<div class="counts">' + KINDS.map(k => '<div>' + ic(k.icon, 20) + '<b data-count="' + k.k + '">' + this.kindCount(k.k) + '</b>' + esc(k.short) + '</div>').join('') +
+                '<div>' + ic('link', 20) + '<b data-count="link">' + this.kindCount('link') + '</b>Links</div></div>';
+        }
+
+        // Large-file links: pasted share links, shown as plain clickable links (never embedded).
+        linksSectHtml(editable) {
             const o = this.order;
-            return '<div class="counts">' + KINDS.map(k => '<div>' + ic(k.icon, 20) + '<b>' + this.kindCount(k.k) + '</b>' + esc(k.short) + '</div>').join('') + '</div>';
+            const links = o.links || [];
+            const list = links.length ? '<ul class="links">' + links.map(l => '<li><div class="lk">' + ic('link', 18) + '<div><a href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer nofollow">' + esc(l.url) + '</a>' +
+                (l.note ? '<div class="note">' + esc(l.note) + '</div>' : '') + '</div></div>' +
+                (editable ? '<button class="link red" aria-label="Remove link" title="Remove" data-act="delLink" data-id="' + esc(l.id) + '">' + ic('trash', 16) + '</button>' : '') + '</li>').join('') + '</ul>' : '';
+            if (!editable) return '<div class="sect" data-kind="link">' + (list || '<div class="empty">No large file links added.</div>') + '</div>';
+            return '<div class="sect" data-kind="link"><div class="drop linkadd"><h3>Large files</h3><p style="margin:8px 0 20px">Too big to upload, like a livestream recording? Paste a share link (for example Dropbox, Google Drive or WeTransfer). Please make sure anyone with the link can open it.</p>' +
+                '<div class="field"><label for="lk_url">Link</label><input id="lk_url" type="url" inputmode="url" maxlength="2000" placeholder="https://"></div>' +
+                '<div class="field"><label for="lk_note">Note (optional)</label><input id="lk_note" maxlength="1000" placeholder="e.g. Livestream of the service"></div>' +
+                '<button class="btn" data-act="addLink">' + ic('plus', 16) + 'Add link</button><p class="err" id="lkerr"></p></div>' +
+                (list ? '<div style="margin-top:16px">' + list + '</div>' : '') + '</div>';
         }
 
         step2Html() {
+            return '<div class="card"><div class="chead"><div><div class="eyebrow">Every little piece of their story</div><h2 style="margin-top:10px">Content collection</h2></div>' + this.draftNote() + '</div>' +
+                this.contentEditorHtml(false) + '<p class="err" id="w2err"></p></div>' +
+                '<div class="foot"><button class="btn ghost" data-act="step" data-s="1">' + ic('left', 16) + 'Back</button><button class="btn" data-act="step" data-s="3" id="w2next">Continue ' + ic('right', 16) + '</button></div>';
+        }
+
+        // Kind tabs + the section for the chosen kind (step 2, and unlocked orders).
+        contentEditorHtml(short) {
+            if (this.kindTab === 'link') return this.kindTabsHtml('ktab', short) + this.linksSectHtml(true);
             const k = KINDS.find(x => x.k === this.kindTab) || KINDS[0];
             let sect;
             if (k.k === 'story') sect = this.storySectHtml();
@@ -809,9 +856,7 @@ a{color:var(--btn)}
                     '<p class="below">Add a short note to anything that needs context: who is in the photo, who is speaking and how they\'re related. Notes are optional.</p>' +
                     '<div class="fgrid3" id="up-' + k.k + '"></div><div class="fgrid3" id="files-' + k.k + '" style="margin-top:16px">' + this.order.files.filter(f => f.kind === k.k).map(f => this.fileCardHtml(f, true)).join('') + '</div></div>';
             }
-            return '<div class="card"><div class="chead"><div><div class="eyebrow">Every little piece of their story</div><h2 style="margin-top:10px">Content collection</h2></div>' + this.draftNote() + '</div>' +
-                this.kindTabsHtml('ktab') + sect + '<p class="err" id="w2err"></p></div>' +
-                '<div class="foot"><button class="btn ghost" data-act="step" data-s="1">' + ic('left', 16) + 'Back</button><button class="btn" data-act="step" data-s="3" id="w2next">Continue ' + ic('right', 16) + '</button></div>';
+            return this.kindTabsHtml('ktab', short) + sect;
         }
 
         storySectHtml() {
@@ -943,7 +988,7 @@ a{color:var(--btn)}
             items.forEach(u => { if (u.status !== 'failed') u.status = 'saving'; });
             this.renderUploads();
             await Promise.all(items.map(u => u.thumbP || ''));
-            const c = await this.call('confirmUploads', items.map((u, i) => ({ fileId: u.fileId, ok: Boolean(oks[i]), thumb: oks[i] ? u.thumb : '' })));
+            const c = await this.call('confirmUploads', items.map((u, i) => ({ fileId: u.fileId, ok: Boolean(oks[i]), thumb: oks[i] ? u.thumb : '' })), this.visit);
             items.forEach(u => {
                 const res = c.ok ? (c.data.results || []).find(x => x.fileId === u.fileId) : null;
                 u.status = res && res.state === 'saved' ? 'done' : 'failed';
@@ -977,7 +1022,7 @@ a{color:var(--btn)}
                 const retryable = res.status === 0 || res.status === 408 || res.status === 429 || res.status >= 500;
                 if (!retryable || attempt >= UPLOAD_TRIES) { u.status = 'failed'; return false; }
                 await sleep(1500 * attempt);
-                const r = await this.call('retryUpload', u.fileId);
+                const r = await this.call('retryUpload', u.fileId, this.visit);
                 if (!r.ok) { u.status = 'failed'; return false; }
                 if (r.data.state === 'saved') return true;
                 url = r.data.uploadUrl;
@@ -990,14 +1035,14 @@ a{color:var(--btn)}
             this.setBusy(true);
             if (!u.fileId) { await this.uploadBatch([u]); }
             else {
-                const r = await this.call('retryUpload', u.fileId);
+                const r = await this.call('retryUpload', u.fileId, this.visit);
                 let ok = false;
                 if (r.ok && r.data.state === 'saved') ok = true;
                 else if (r.ok) { u.url = r.data.uploadUrl; ok = await this.sendFile(u); }
                 if (ok) {
                     u.status = 'saving';
                     this.renderUploads();
-                    const c = await this.call('confirmUploads', [{ fileId: u.fileId, ok: true, thumb: u.thumb }]);
+                    const c = await this.call('confirmUploads', [{ fileId: u.fileId, ok: true, thumb: u.thumb }], this.visit);
                     const res = c.ok ? (c.data.results || [])[0] : null;
                     u.status = res && res.state === 'saved' ? 'done' : 'failed';
                 } else u.status = 'failed';
@@ -1012,7 +1057,7 @@ a{color:var(--btn)}
             const r = await this.call('getOrder', this.order.id);
             if (!r.ok) return;
             this.order = r.data;
-            if (this.view === 'wizard' && this.step === 2) {
+            if (this.editingContent()) {
                 KINDS.forEach(k => {
                     const box = this.root.querySelector('#files-' + k.k);
                     if (!box) return;
@@ -1035,7 +1080,7 @@ a{color:var(--btn)}
                 const f = this.order && this.order.files.find(x => x.id === fileId);
                 if (!f || f.note === value) return;
                 f.note = value;
-                const r = await this.call('setFileNote', { fileId, note: value });
+                const r = await this.call('setFileNote', { fileId, note: value, visit: this.visit });
                 if (!r.ok) this.toast(r.message || 'Could not save the note.');
             };
             if (now) run(); else this.noteTimers[fileId] = setTimeout(run, 900);
@@ -1049,7 +1094,7 @@ a{color:var(--btn)}
                 const f = this.order.files.find(x => x.id === el.dataset.f);
                 if (f && f.note !== el.value) {
                     f.note = el.value;
-                    await this.call('setFileNote', { fileId: f.id, note: el.value });
+                    await this.call('setFileNote', { fileId: f.id, note: el.value, visit: this.visit });
                 }
             }
         }
@@ -1094,10 +1139,10 @@ a{color:var(--btn)}
         step4Html() {
             const o = this.order, d = this.d;
             const staff = d.staff.find(s => s.id === o.staffId);
-            const empty = !o.files.length && !o.stories.length;
+            const empty = !o.files.length && !o.stories.length && !(o.links || []).length;
             return '<div class="grid2"><div>' +
                 '<div class="card"><div class="chead"><div><div class="eyebrow">Every little piece of their story</div><h2 style="margin-top:10px">Content</h2></div><button class="link u" data-act="step" data-s="2">Edit</button></div>' + this.countsHtml() +
-                (empty ? '<div class="err">Please add at least one photo, recording or story before submitting.</div>' : '<p class="lede" style="margin:0">' + o.files.filter(f => f.note).length + ' of ' + o.files.length + ' files have a note.</p>') + '</div>' +
+                (empty ? '<div class="err">Please add at least one photo, recording, story or link before submitting.</div>' : '<p class="lede" style="margin:0">' + o.files.filter(f => f.note).length + ' of ' + o.files.length + ' files have a note.</p>') + '</div>' +
                 '<div class="card"><h2 style="margin-bottom:26px">Book preferences</h2>' + this.prefsHtml(true) + '</div>' +
                 '<div class="card"><h2 style="margin-bottom:20px">Submit the order</h2>' +
                 '<label class="check"><input type="checkbox" id="ot"><span>I accept the ' + (d.orderTermsUrl ? '<a href="' + esc(d.orderTermsUrl) + '" target="_blank" rel="noopener">Heyday order terms</a>' : 'Heyday order terms') + '.</span></label>' +
@@ -1165,14 +1210,20 @@ a{color:var(--btn)}
             o.feedback.forEach(f => hist.push({ at: f.date, t: f.action === 'Approved' ? 'Version ' + f.version + ' approved' : 'Changes requested on version ' + f.version, by: f.staffName, notes: f.notes }));
             if (o.stage === 'completed') hist.push({ at: null, t: 'Book dispatched', by: 'Heyday team' });
             hist.sort((a, b) => (a.at ? new Date(a.at) : Infinity) - (b.at ? new Date(b.at) : Infinity));
-            const overview = '<div class="card"><div class="chead" style="margin:0"><div><div class="eyebrow">Thoughtfully taken care of</div><h2 style="margin-top:10px">A keepsake in the making.</h2></div><span class="leaf">' + ic('leaf', 30) + '</span></div>' +
+            // Unlocked by the Heyday team (CMS): content can be added or removed again.
+            const openNote = withButton => '<div class="info open">' + ic('upload', 18) + '<div><b>This order is open for more content.</b><br>You can add or remove photos, recordings, stories and links.' +
+                (withButton ? ' <button class="link u" style="font-size:13px" data-act="tab" data-t="content">Add content</button>' : '') + '</div></div>';
+            const tracking = o.trackingNumber || o.trackingLink ? '<div class="track"><div>' + (o.trackingNumber ? '<span>Tracking number</span><b>' + esc(o.trackingNumber) + '</b>' : '<span>Tracking</span>') + '</div>' +
+                (o.trackingLink ? '<a class="btn ghost sm" href="' + esc(o.trackingLink) + '" target="_blank" rel="noopener noreferrer nofollow">' + ic('external', 16) + 'Track your book</a>' : '') + '</div>' : '';
+            const overview = (o.unlocked ? openNote(true) : '') + '<div class="card"><div class="chead" style="margin:0"><div><div class="eyebrow">Thoughtfully taken care of</div><h2 style="margin-top:10px">A keepsake in the making.</h2></div><span class="leaf">' + ic('leaf', 30) + '</span></div>' +
                 this.trackerHtml(o) + this.countsHtml() + cta + '</div>' +
-                '<div class="card"><div class="eyebrow">Book dispatch</div><h2 style="margin:10px 0 18px">Delivery Details</h2><p style="margin:0;font-size:15px;color:#55544d;white-space:pre-wrap">' + esc(o.deliveryText || 'No delivery address recorded. Please contact Heyday.') + '</p></div>' +
+                '<div class="card"><div class="eyebrow">Book dispatch</div><h2 style="margin:10px 0 18px">Delivery Details</h2><p style="margin:0;font-size:15px;color:#55544d;white-space:pre-wrap">' + esc(o.deliveryText || 'No delivery address recorded. Please contact Heyday.') + '</p>' + tracking + '</div>' +
                 '<div class="card"><h2>A little history of this book.</h2><ul class="hist">' + hist.map(h => '<li>' + esc(h.t) + (h.p ? ' <button class="link u" style="font-size:12px;margin-left:6px" data-act="proof" data-p="' + esc(h.p.id) + '">Open</button>' : '') +
                     '<small>' + esc(h.by || '') + (h.by && h.at ? ' · ' : '') + fmtTime(h.at) + '</small>' + (h.notes ? '<div class="quote">' + esc(h.notes) + '</div>' : '') + '</li>').join('') + '</ul></div>';
             const k = KINDS.find(x => x.k === this.kindTab) || KINDS[0];
             let list;
-            if (k.k === 'story') {
+            if (this.kindTab === 'link') list = this.linksSectHtml(false);
+            else if (k.k === 'story') {
                 const docs = o.files.filter(f => f.kind === 'story');
                 list = o.stories.length || docs.length ? o.stories.map(s => '<div class="story"><h3>' + esc(s.title) + '</h3><p>' + esc(s.text) + '</p></div>').join('') +
                     (docs.length ? '<div class="fgrid3" style="margin-top:12px">' + docs.map(f => this.fileCardHtml(f, false)).join('') + '</div>' : '') : '<div class="empty">No stories added.</div>';
@@ -1181,9 +1232,11 @@ a{color:var(--btn)}
                 const files = o.files.filter(f => f.kind === k.k);
                 list = files.length ? '<div class="fgrid3">' + files.map(f => this.fileCardHtml(f, false)).join('') + '</div>' : '<div class="empty">No ' + esc(k.label.toLowerCase()) + ' added.</div>';
             }
-            const content = '<div class="card"><div class="chead"><div><div class="eyebrow">Every little piece of their story</div><h2 style="margin-top:10px">Content collection</h2></div><span class="saved">' + ic('lock', 14) + 'Locked after submitting</span></div>' +
-                this.countsHtml() + this.kindTabsHtml('otab') + list +
-                '<p class="below" style="margin-bottom:0">If something needs to change, please contact Heyday.</p></div>' +
+            const contentHead = '<div class="chead"><div><div class="eyebrow">Every little piece of their story</div><h2 style="margin-top:10px">Content collection</h2></div>' +
+                (o.unlocked ? '<span class="saved">' + ic('upload', 14) + 'Open for more content</span>' : '<span class="saved">' + ic('lock', 14) + 'Locked after submitting</span>') + '</div>';
+            const content = '<div class="card">' + contentHead +
+                (o.unlocked ? openNote(false) + this.countsHtml() + this.contentEditorHtml(true) + '<p class="err" id="w2err"></p>'
+                    : this.countsHtml() + this.kindTabsHtml('otab', true) + list + '<p class="below" style="margin-bottom:0">If something needs to change, please contact Heyday.</p>') + '</div>' +
                 '<div class="card"><h2 style="margin-bottom:28px">Book preferences</h2>' + this.prefsHtml(false) + '</div>';
             return '<button class="back" data-act="list">' + ic('left', 15) + 'All book orders</button>' +
                 '<div class="pagehead"><div><div class="eyebrow">' + esc(o.number) + ' · ' + esc(d.home.name) + '</div><h1 class="title">' + esc(o.personName) + '</h1>' +
@@ -1394,7 +1447,7 @@ a{color:var(--btn)}
                 }
                 case 'list':
                     if (this.busyUploads() && !(await this.ask('Leave this page?', 'Some files are still uploading. If you leave now, they may not finish.', 'Leave page', false))) return;
-                    if (this.view === 'wizard' && this.step === 2) await this.flushNotes();
+                    if (this.editingContent()) await this.flushNotes();
                     this.view = 'list'; this.order = null; this.uploads = []; this.viewer = null;
                     this.render();
                     this.refreshList().then(() => { if (this.view === 'list') this.render(); });
@@ -1430,7 +1483,13 @@ a{color:var(--btn)}
                     this.render();
                     break;
                 case 'otab': this.kindTab = el.dataset.k; this.render(); break;
-                case 'tab': this.orderTab = el.dataset.t; this.render(); break;
+                case 'tab':
+                    if (this.orderTab === el.dataset.t) return;
+                    if (this.editingContent()) await this.flushNotes();
+                    this.orderTab = el.dataset.t;
+                    this.uploads = this.uploads.filter(u => u.status !== 'done');
+                    this.render();
+                    break;
                 case 'deleteDraft': {
                     if (!(await this.ask('Delete this draft?', 'This deletes the draft and everything uploaded to it. This can\'t be undone.', 'Delete draft', true))) return;
                     const r = await this.call('deleteDraft', this.order.id);
@@ -1444,7 +1503,7 @@ a{color:var(--btn)}
                 case 'delFile': {
                     if (!(await this.ask('Remove this file?', 'The file will be removed from this order.', 'Remove', true))) return;
                     el.disabled = true;
-                    const r = await this.call('removeFile', el.dataset.f);
+                    const r = await this.call('removeFile', el.dataset.f, this.visit);
                     if (!r.ok) { el.disabled = false; return this.toast(r.message); }
                     await this.refreshOrder();
                     break;
@@ -1456,7 +1515,7 @@ a{color:var(--btn)}
                     err.textContent = '';
                     if (!t.value.trim() || !x.value.trim()) { err.textContent = 'Please add a title and the story.'; return; }
                     el.disabled = true;
-                    const r = await this.call('addStory', { orderId: this.order.id, title: t.value, text: x.value });
+                    const r = await this.call('addStory', { orderId: this.order.id, title: t.value, text: x.value, visit: this.visit });
                     el.disabled = false;
                     if (!r.ok) { err.textContent = r.message; return; }
                     this.order.stories.push(r.data);
@@ -1466,9 +1525,30 @@ a{color:var(--btn)}
                 }
                 case 'delStory': {
                     if (!(await this.ask('Remove this story?', 'The story will be removed from this order.', 'Remove', true))) return;
-                    const r = await this.call('removeStory', el.dataset.id);
+                    const r = await this.call('removeStory', el.dataset.id, this.visit);
                     if (!r.ok) return this.toast(r.message);
                     this.order.stories = this.order.stories.filter(s => s.id !== el.dataset.id);
+                    this.render();
+                    break;
+                }
+                case 'addLink': {
+                    const url = this.root.querySelector('#lk_url'), note = this.root.querySelector('#lk_note'), err = this.root.querySelector('#lkerr');
+                    err.textContent = '';
+                    if (!url.value.trim()) { err.textContent = 'Please paste the link.'; url.focus(); return; }
+                    el.disabled = true;
+                    const r = await this.call('addLink', { orderId: this.order.id, url: url.value.trim(), note: note.value, visit: this.visit });
+                    el.disabled = false;
+                    if (!r.ok) { err.textContent = r.message; return; }
+                    this.order.links = (this.order.links || []).concat(r.data);
+                    this.render();
+                    this.toast('Link added');
+                    break;
+                }
+                case 'delLink': {
+                    if (!(await this.ask('Remove this link?', 'The link will be removed from this order.', 'Remove', true))) return;
+                    const r = await this.call('removeLink', el.dataset.id, this.visit);
+                    if (!r.ok) return this.toast(r.message);
+                    this.order.links = (this.order.links || []).filter(l => l.id !== el.dataset.id);
                     this.render();
                     break;
                 }
